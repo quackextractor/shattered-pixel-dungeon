@@ -25,6 +25,14 @@ Floor 1 is solved: `teach-demo-31` reaches depth>=2 in ~90% of episodes, mean de
 - 2026-11-15, one seed set (`evaluate`, EVAL-0..499, all six heroes): the policy after 785 generations (30 minutes, `post-review2`)
   reads 2.780, floor 4+ 122, floor 6+ 21; the teacher on the same seeds (`evaluate teacher`) reads 3.106, floor 4+ 161, floor 6+ 40.
   The gap is 0.33, not 0.47. Agreement with the teacher is 0.847. `out/evidence/post-review2.eval`, `teacher.eval`.
+- 2026-11-18, same seeds: the action head grew from 26 to 28 (item verb menu, far-target seat), so `post-review2` no longer loads
+  and training restarted fresh. After 542 generations (30 minutes, 100 then 442 resumed, apps open) the policy reads 2.812,
+  floor 4+ 126, floor 6+ 21, teacher agreement 0.833: level with `post-review2` within noise, so the new actions cost
+  nothing, and still 0.29 below the teacher. Training score rose +1629 +/- 190 first half to second; 95% of episodes end
+  in death. `out/evidence/train-1118b.eval`, `train-1118`, `train-1118b`.
+- 2026-11-18, same seeds, 2 more hours (generations 542-2465, `train-1118c`): evaluated depth 2.806, floor 4+ 132, floor 6+ 16,
+  teacher agreement 0.890. Training depth rose 2.97 -> 3.07 and agreement 0.833 -> 0.890, but evaluated depth did not move:
+  a plateau, so more generations of the same recipe will not close the 0.30 gap. `out/evidence/train-1118c.eval`.
 - Stats: Upgrade scrolls could not be used at all headless (item picker, `CHANGELOG.md` Unreleased). Fixed;
   the teacher now reads, upgrades and equips, and explores before descending: 2.56 mean depth, floor 4+ 27
   of 200, 3 stalls. Upgrades stay scarce before death (mean armour +0.16, no tier-2 armour worn: it needs
@@ -51,3 +59,7 @@ diagnostics now log the next stall. A stall under normal use remains a trainer b
 
 2026-11-15: 30 minutes with apps open (100 generations, then 685 resumed, 48 x 2 in-process) ran with no stall at 21-25K turns/s;
 `out/evidence/post-review.log`, `post-review2.log`. One run past the 20-minute mark is not proof; an hours-long run is still owed.
+
+2026-11-18: the hours-long run, with apps open: 2 hours, 1923 generations, 48 x 2 in-process, 23-26K turns/s throughout, no
+watchdog, slowest generation 25 s (the first, warm-up), slowest episode 21 s. Three runs past 20 minutes without a stall since
+the diagnostics landed; the cause of the two original stalls is still unknown. `out/evidence/train-1118c.log`.
