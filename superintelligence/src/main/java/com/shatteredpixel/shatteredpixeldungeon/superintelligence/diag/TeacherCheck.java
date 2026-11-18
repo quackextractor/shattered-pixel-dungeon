@@ -25,7 +25,7 @@ import java.util.Random;
 
 public class TeacherCheck {
 
-	private static final int CHECKS = 8;
+	private static final int CHECKS = 8 + TeacherConductCases.CHECKS;
 
 	private static final String[] SEEDS = { "TEACHER-A", "TEACHER-B", "TEACHER-C", "TEACHER-D", "TEACHER-E", "TEACHER-F" };
 
@@ -43,6 +43,7 @@ public class TeacherCheck {
 		checkTheTeacherHealsOnTheMove();
 		checkTheTeacherRestsWhenHurt();
 		checkAHungryTeacherLooksForFood();
+		TeacherConductCases.run( TeacherCheck::fail );
 
 		if (failures.isEmpty()){
 			System.out.println( "[OK]     teacher: " + CHECKS + " checks passed" );

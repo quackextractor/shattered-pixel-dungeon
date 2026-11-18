@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The teacher no longer unequips a Mage's staff. `DescentBot.rangedSlot` returned the staff whenever a foe was in the line of fire; with no charge the game does not list ZAP, so `SlotAction.resolveAction` fell through to UNEQUIP, and the next USE re-equipped it. 83 of 84 teacher Mages on EVAL-0..499 did this and 53 ended bare-handed. The staff now counts as ranged only while `wand().curCharges > 0`. Prototype measure: teacher 3.106 -> 3.196. New `teachercheck` case (`TeacherConductCases`), red before the fix with `the teacher's step 2 took the staff out of the Mage's hand`.
+
 ### Added
 - A scheduler step that bypasses `HeadlessScheduler` is refused. `diag.SchedulerStepScan` reads each class's constant pool for a `headlessStep` reference; `mobspritecheck` scans the trainer's classes and `playbackcheck` the viewer's. Red with `LevelPipeline` calling `Actor.headlessStep()` directly (`... instead of HeadlessScheduler.step() ... env.LevelPipeline`) and with `ReplayPlayer` doing the same (`... desktop.replay.ReplayPlayer`, while every corpus recording still played clean, so no other gate saw it).
 - `AGENTS.md` no longer asks for `./gradlew test` after every change. No module has a unit-test source set, so every `:test` task is `NO-SOURCE` and the run checks only compilation, which every gate already does; the bare command also stops at `SDK location not found` for `:android` on a machine without an Android SDK. The rule now says the gates are the tests and that new logic needs a gate case or scenario that fails without it. Reasons recorded in `STATUS.md`.

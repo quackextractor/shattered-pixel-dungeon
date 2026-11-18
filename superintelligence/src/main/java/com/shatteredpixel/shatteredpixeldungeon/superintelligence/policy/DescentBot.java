@@ -302,7 +302,12 @@ public final class DescentBot {
 		for (int i = 0; i < mask.length; i++){
 			Item item = env.mapper().slot( i );
 			if (mask[ i ] < 0.5f || item == null) continue;
-			if (item instanceof SpiritBow || item instanceof MagesStaff || item instanceof MissileWeapon) return i;
+			if (item instanceof MagesStaff){
+				Wand imbued = ((MagesStaff) item).wand();
+				if (imbued != null && imbued.curCharges > 0) return i;
+				continue;
+			}
+			if (item instanceof SpiritBow || item instanceof MissileWeapon) return i;
 			if (item instanceof Wand && ((Wand) item).curCharges > 0) return i;
 		}
 		return -1;
