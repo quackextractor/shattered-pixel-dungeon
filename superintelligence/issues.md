@@ -33,6 +33,32 @@ Floor 1 is solved: `teach-demo-31` reaches depth>=2 in ~90% of episodes, mean de
 - 2026-11-18, same seeds, 2 more hours (generations 542-2465, `train-1118c`): evaluated depth 2.806, floor 4+ 132, floor 6+ 16,
   teacher agreement 0.890. Training depth rose 2.97 -> 3.07 and agreement 0.833 -> 0.890, but evaluated depth did not move:
   a plateau, so more generations of the same recipe will not close the 0.30 gap. `out/evidence/train-1118c.eval`.
+- 2026-11-18, failure analysis (plan `plans/2026-11-18-failure-analysis.md`; ledger, tables and 4000 probed recordings in
+  `out/evidence/failure-1118/`, tools in `out/analysis/fa1118/`). Teacher and policy on the same seeds, every recording replayed
+  with 0 divergences, causes confirmed by removing them in prototype copies of `DescentBot`, `Tactics` and `Travel` (not in
+  the tree) and re-measuring; EVAL-500..1499 were held out. Paired, 1500 seeds: teacher 3.037, policy 2.765 (+0.272 +/- 0.038).
+  - The teacher is the larger problem. With the fixes below it reads 4.118 (+1.081 +/- 0.050), floor 6+ 321 against 102.
+  - `Travel.item()` and the frontier walk into special rooms: piranha pool, sentry, toxic gas, magical fire, traps. Piranha alone
+    is 88 of 500 teacher deaths. Travel avoiding those five rooms: teacher +0.56 +/- 0.061, and the turn-limit endings go
+    from 21 to 2. Avoiding only water a piranha was seen in, with no room list: +0.17.
+  - `rangedSlot` returns a Mage's staff with no charge, `SlotAction.resolveAction` then unequips it: 83 of 84 teacher mages,
+    53 end bare-handed. Charge check: +0.09 over all heroes.
+  - `GnollExile` is passive until provoked and the teacher provokes it in 75 of 79 sightings (ranged 46, sneak-attack tactic 28;
+    with those blocked, a travel step into its cell and the auto-target). 35 deaths. Not yet isolated; ceiling +0.15.
+  - Never equips a better melee weapon (+0.09), drinks unknown potions only when dying, so strength arrives late and Liquid
+    Flame is drunk in 40 of 50 Burning deaths (identify when calm, full HP, in water: +0.05). Not drinking them at all is
+    worse (2.908): the gamble finds healing. Talent points unspent at 88.5% of deaths, but spending them measured no gain.
+  - The policy inherits all of it and with the travel, staff and exile fixes alone reads 3.508 with no retraining
+    (+0.743 +/- 0.038), 0.47 above today's teacher. Teacher behaviour changes do not transfer without retraining (3.268).
+  - The policy's own gap is outside combat: the teacher deciding when a foe is in view changes nothing (+0.022), when none is
+    +0.225 +/- 0.035, on REST decisions alone +0.129 +/- 0.032. `GridChannel` has no gas or fire plane; on the teacher's
+    escape steps the policy does not move 49.5% of the time (REST 40.9%), and it dies on floor 1 to sentries 21 times against 2.
+    It also enters floors 4 and 5 at 0.77 HP against 0.89.
+  - Not causes: sampling temperature (0.5, 0.25, 0.05 all read 2.76-2.82), melee against piranhas, the slot and target heads.
+  - Training: `Trainer.advanceSchedule` holds 10 active seeds until a run passes floor 10, so 2260 of 2465 generations played
+    the same 10 dungeons. There the policy reads 3.115 against the teacher's 2.850, on 90 unseen pool dungeons 2.789 against
+    2.919. Suggestive of memorisation, not established: 10 seeds, and the first one carries most of it.
+  - After the fixes the teacher's deaths are Goo 114 of 500 and Burning 80, then Gnoll, Exile, Crab, Swarm.
 - Stats: Upgrade scrolls could not be used at all headless (item picker, `CHANGELOG.md` Unreleased). Fixed;
   the teacher now reads, upgrades and equips, and explores before descending: 2.56 mean depth, floor 4+ 27
   of 200, 3 stalls. Upgrades stay scarce before death (mean armour +0.16, no tier-2 armour worn: it needs

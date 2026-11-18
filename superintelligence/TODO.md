@@ -13,7 +13,15 @@ entry and leaves this list, or moves to `REJECTED.md`.
 - [ ] **Env CPU** (P3): structural only now (packed observation, travel masks per state version, incremental reward); point fixes measured as noise.
 - [ ] **Engine hot paths** (P5): `ShadowCaster`, `PathFinder`, scheduling; bit-identical only.
 - [ ] **GPU stall under normal use** (`issues.md` 41): an hours-long run with the new diagnostics; 30 minutes on 2026-11-15 did not stall.
-- [ ] **Policy below its teacher** (`issues.md` 20): 2.780 against a 3.106 teacher on one seed set (2026-11-15, `evaluate teacher`).
+- [ ] **Policy below its teacher** (`issues.md` 20): 2.765 against a 3.037 teacher on EVAL-0..1499 (2026-11-18). The gap is calm-time
+      decisions, not combat; the teacher itself loses a floor to faults below.
+- [ ] **Travel walks into hazard rooms** (`issues.md` 20, 2026-11-18): piranha pool, sentry, toxic gas, magical fire, traps.
+      Prototype: teacher +0.56, policy +0.57 with no retraining (`out/analysis/fa1118/variants/patch.py`). Needs a real rule and scenarios.
+- [ ] **Mage staff unequipped by a chargeless zap** (`issues.md` 20): `rangedSlot` charge check, +0.09 over all heroes.
+- [ ] **Teacher provokes the passive Gnoll Exile** (`issues.md` 20): ranged, sneak-attack tactic, travel bump, auto-target.
+- [ ] **Teacher gear and potions** (`issues.md` 20): equip a better melee weapon (+0.09), identify potions when safe (+0.05).
+- [ ] **Policy cannot see gas or fire** (`issues.md` 20): no `GridChannel` plane; does not move on 49.5% of the teacher's escape steps.
+- [ ] **Seed schedule holds 10 dungeons** (`issues.md` 20): `Trainer.advanceSchedule` never widens before floor 10; memorisation suggested.
 - [ ] **Survive floors 2-4, beat Goo** (`issues.md` 20): the goal; the sections below are its history.
 - [x] **Full mechanic coverage** (plan superintelligence/plans/2026-11-15-mechanic-coverage.md): covered 966 of 966, 21 excluded; the ratchet is gone and `coveragecheck` fails on any uncovered key.
 
