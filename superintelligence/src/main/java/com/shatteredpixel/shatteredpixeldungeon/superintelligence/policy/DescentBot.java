@@ -7,6 +7,9 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.keys.IronKey;
+import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.items.Waterskin;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Blandfruit;
@@ -152,8 +155,9 @@ public final class DescentBot {
 		Action tactic = tactics.act( mask, rangedSlot( env ) >= 0 && legal( mask, Action.USE ) );
 		tacticStep = tactic;
 		if (tactic != null) return tactic;
-		Action attack = attack( mask );
-		if (attack != null) return attack;
+		tacticStep = attack( mask );
+		if (tacticStep == null && foeBeside() && legal( mask, Action.WAIT )) tacticStep = Action.WAIT;
+		if (tacticStep != null) return tacticStep;
 		Action escape = escape( mask );
 		tacticStep = escape;
 		if (escape != null) return escape;
@@ -171,11 +175,35 @@ public final class DescentBot {
 		boolean famished = hunger != null && hunger.hunger() >= Hunger.HUNGRY;
 		boolean calm = !hurt && !famished && hero.getVisibleEnemies().isEmpty() && legal( mask, Action.REST );
 		boolean fed = foodSlot( env ) >= 0;
-		tacticStep = hero.getVisibleEnemies().isEmpty() ? shopping.step( mask ) : null;
+		tacticStep = shopping.step( mask );
+		if (tacticStep == null) tacticStep = unlock( mask );
 		if (tacticStep != null) return tacticStep;
 		Action calmly = calmStep( mask, calm, fed );
 		huntStep = calmly != null ? calmly : hunt( mask );
 		return huntStep;
+	}
+
+	private static Action unlock( float[] mask ){
+		Level level = Dungeon.level;
+		int hero = Dungeon.hero.pos;
+		if (Notes.keyCount( new IronKey( Dungeon.depth )) <= 0) return null;
+		boolean[] walk = Travel.passThrough( level );
+		PathFinder.buildDistanceMap( hero, walk );
+		int[] steps = PathFinder.distance.clone();
+		int beside = -1, door = -1;
+		for (int c = 0; c < level.length(); c++){
+			if (level.map[ c ] != Terrain.LOCKED_DOOR || !Travel.known( level, c )) continue;
+			for (int d : PathFinder.NEIGHBOURS4){
+				int n = c + d;
+				if (n < 0 || n >= steps.length || steps[ n ] == Integer.MAX_VALUE) continue;
+				if (beside < 0 || steps[ n ] < steps[ beside ]){
+					beside = n;
+					door = c;
+				}
+			}
+		}
+		if (beside < 0) return null;
+		return toward( mask, hero, beside == hero ? door : PathFinder.getStep( hero, beside, walk ) );
 	}
 
 	private static Action calmStep( float[] mask, boolean calm, boolean fed ){

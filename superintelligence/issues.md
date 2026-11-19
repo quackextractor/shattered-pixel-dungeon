@@ -105,6 +105,12 @@ Floor 1 is solved: `teach-demo-31` reaches depth>=2 in ~90% of episodes, mean de
     teacher then read 4.455. Training adds little now; the policy follows the teacher through `TACTIC`, `HUNT`, `ITEM` and travel.
   - Burning: 38 of 40 burning deaths died with the fire on; the teacher now walks to water within 8 cells (`TACTIC`).
     EVAL-0..1499: teacher 4.621 -> 4.802, floor 6+ 594; policy `train-1119b` with no retraining 4.426, floor 6+ 500.
+  - The policy: `HUNT` now carries the teacher's calm-time choice and `TACTIC` its blows, shop steps and door opening. After 30
+    minutes on the new `HUNT` label (`train-1119c`) the policy agrees with the teacher on 99.8% of calm steps; with blows as
+    `TACTIC` it reads 4.879 on EVAL-0..1499 against the teacher's 4.974 (agreement 0.998). It was 2.765 against 3.037 on 2026-11-18.
+  - Locked rooms: opened with the floor's key since 2026-11-19; strength at floor 6+ 11.8 -> 12.2. Tengu's cell opens too, and
+    the first heroes to bring him to half health crashed the headless game (fixed, `prison.tengu-phase`).
+  - Stalls: sealed boss exit, ghost on the stairs, charmed hero; travel rules 3 and a wait. Stalled endings 43 -> 10 in 1500.
   - Seen and open: on floor 9 a hero hit a necromancer's skeleton for 400 steps while the necromancer healed it; 15-20 runs in
     1500 end STALLED on floor 5 alternating `TRAVEL_STAIRS` and `TRAVEL_EXPLORE`; runs that rest out a floor's 1500 turns end
     as TURN_LIMIT (8 -> 15 in 1500 once food is bought).

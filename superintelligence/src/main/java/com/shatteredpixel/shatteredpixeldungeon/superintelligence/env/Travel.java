@@ -2,6 +2,7 @@ package com.shatteredpixel.shatteredpixeldungeon.superintelligence.env;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blizzard;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.ConfusionGas;
@@ -15,6 +16,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.StenchGas;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.ToxicGas;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GnollExile;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Statue;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
 import com.shatteredpixel.shatteredpixeldungeon.items.Dewdrop;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
@@ -32,7 +34,7 @@ public final class Travel {
 
 	private static final float GAS_MEMORY_TURNS = 30f;
 
-	public static final int RULES = 2;
+	public static final int RULES = 3;
 
 	public static int rules = RULES;
 
@@ -89,7 +91,9 @@ public final class Travel {
 		boolean[] walk = cachedPass.clone();
 		if (Actor.findChar( target ) == null) walk[ target ] = base[ target ];
 		int step = PathFinder.getStep( Dungeon.hero.pos, target, walk );
-		return step >= 0 && Dungeon.level.adjacent( Dungeon.hero.pos, step ) ? step : -1;
+		if (step < 0 || !Dungeon.level.adjacent( Dungeon.hero.pos, step )) return -1;
+		Char there = rules >= 3 ? Actor.findChar( step ) : null;
+		return there instanceof NPC || (there instanceof Mob && peaceful( (Mob) there )) ? -1 : step;
 	}
 
 	private static int wayOut( boolean[] base ){
@@ -141,13 +145,13 @@ public final class Travel {
 	}
 
 	public static boolean peaceful( Mob mob ){
-		return mob instanceof GnollExile && mob.state == mob.PASSIVE;
+		return mob.state == mob.PASSIVE && (mob instanceof GnollExile || (rules >= 3 && mob instanceof Statue));
 	}
 
 	private static int stairs(){
 		Level level = Dungeon.level;
 		int exit = StairPotential.exitCell( level );
-		return exit >= 0 && known( level, exit ) ? exit : -1;
+		return exit >= 0 && known( level, exit ) && !(rules >= 3 && level.locked) ? exit : -1;
 	}
 
 	private static boolean collectable( Heap heap ){

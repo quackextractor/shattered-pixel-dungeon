@@ -11,6 +11,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTeleportat
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
+import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.Room;
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.special.PoolRoom;
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.special.SentryRoom;
@@ -32,7 +33,7 @@ import java.util.function.Consumer;
 
 final class TravelHazardCases {
 
-	static final int CHECKS = 7;
+	static final int CHECKS = 8;
 
 	private static final String SEED = "SCN-1";
 
@@ -51,6 +52,7 @@ final class TravelHazardCases {
 		checkPiranhaWaterClosesOnceThePiranhaIsSeen();
 		checkAHeroOnTheShoreLeavesBeforeTravellingOn();
 		checkNoTravelPathCrossesAPassiveExile();
+		checkTravelStopsShortOfStairsItCannotTake();
 	}
 
 	private static SPDEnv fresh(){
@@ -246,5 +248,32 @@ final class TravelHazardCases {
 		exile.state = exile.HUNTING;
 		Travel.invalidate();
 		if (!Travel.passThrough( level )[ cell ]) fail.accept( "a hunting Gnoll Exile's cell is closed to travel, so travel no longer fights its way through" );
+	}
+
+	private static void checkTravelStopsShortOfStairsItCannotTake(){
+		fresh();
+		Level level = Dungeon.level;
+		int exit = level.getTransition( LevelTransition.Type.REGULAR_EXIT ).cell(), beside = -1;
+		for (int d : PathFinder.NEIGHBOURS8) if (beside < 0 && level.passable[ exit + d ] && Actor.findChar( exit + d ) == null) beside = exit + d;
+		java.util.Arrays.fill( level.visited, true );
+		stand( beside );
+		if (Travel.step( Action.TRAVEL_STAIRS, false ) != exit){
+			fail.accept( "beside the known stairs TRAVEL_STAIRS does not step onto them, so this case measured nothing" );
+			return;
+		}
+		GnollExile exile = new GnollExile();
+		exile.pos = exit;
+		GameScene.add( exile );
+		Dungeon.observe();
+		Travel.invalidate();
+		if (Travel.step( Action.TRAVEL_STAIRS, false ) >= 0) fail.accept( "with a passive Gnoll Exile standing on the stairs TRAVEL_STAIRS still steps"
+				+ " onto its cell: the step is an attack on it, or with the quest ghost there a talk that spends no time, 7 stalls in 1500 runs" );
+		Actor.remove( exile );
+		level.mobs.remove( exile );
+		level.locked = true;
+		Travel.invalidate();
+		if (Travel.step( Action.TRAVEL_STAIRS, false ) >= 0) fail.accept( "on a sealed floor TRAVEL_STAIRS is still offered: the step into the"
+				+ " locked exit spends no time, 10 stalls on floor 5 in 1500 runs" );
+		level.locked = false;
 	}
 }

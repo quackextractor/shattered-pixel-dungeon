@@ -13,14 +13,17 @@ entry and leaves this list, or moves to `REJECTED.md`.
 - [ ] **Env CPU** (P3): structural only now (packed observation, travel masks per state version, incremental reward); point fixes measured as noise.
 - [ ] **Engine hot paths** (P5): `ShadowCaster`, `PathFinder`, scheduling; bit-identical only.
 - [ ] **GPU stall under normal use** (`issues.md` 41): an hours-long run with the new diagnostics; 30 minutes on 2026-11-15 did not stall.
-- [ ] **Policy below its teacher** (`issues.md` 20): 4.072 against a 4.255 teacher on EVAL-0..1499 (2026-11-19, `train-1119`
-      under the Goo rules, not retrained on them). On 2026-11-18 the gap was calm-time decisions, not combat; not re-measured.
+- [ ] **Policy below its teacher** (`issues.md` 20): 4.879 against a 4.974 teacher on EVAL-0..1499 (2026-11-19, `train-1119c`),
+      agreement 0.998. The policy now follows the teacher through `HUNT`, `TACTIC` and `ITEM`; going past the teacher needs
+      either better teacher rules or a reward that pays for leaving them.
 - [ ] **Goo** (`issues.md` 20): the teacher passes floor 5 in 423 of about 660 runs that reach it (64%, was 47%). Left: it is
       still cornered in about a third of the decisions made during a charge, and never uses a consumable on Goo (at death the
       pack holds Liquid Flame in 93 of 486 runs, Frost in 31, stones in most).
 - [ ] **Floors 1-3** (`issues.md` 20): 660 of 1500 teacher runs end there, to gnolls, swarms, crabs, burning and piranhas.
 - [ ] **Unblessed ankh**: the revival is not offered headless; the episode ends as a death (`CHANGELOG.md`, the reset fix).
-- [ ] **Floor 5 stalls** (`issues.md` 20): 15-20 teacher runs in 1500 end STALLED there, alternating `TRAVEL_STAIRS` and `TRAVEL_EXPLORE`.
+- [ ] **Tengu** (`issues.md` 20): the teacher opens his cell since 2026-11-19 and has no tactics for him.
+- [ ] **Crystal and golden keys** (`issues.md` 20): only iron-key doors are opened; locked chests and crystal doors are not.
+- [ ] **Unguarded indicator sites** (`ENGINE-CHANGES.md`): `SHIELD_OF_LIGHT`, `Ratmogrify`, `Feint`, `Pasty` read `TargetHealthIndicator.instance` unchecked.
 - [ ] **Necromancer** (`issues.md` 20): the teacher hits the summoned skeleton while the necromancer heals it.
 - [ ] **Per-floor turn cap** (`issues.md` 20): `env.turn_limit_per_floor` 1500 ends runs that rest with food in hand (15 in 1500).
 - [ ] **Magical fire and trap rooms** (`issues.md` 20): travel still enters `MagicalFireRoom` and `TrapsRoom`; the prototype gained

@@ -6,6 +6,13 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.ToxicGas;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Burning;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Charm;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Crab;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Statue;
+import com.shatteredpixel.shatteredpixeldungeon.items.keys.IronKey;
+import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
+import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.special.StatueRoom;
+import com.shatteredpixel.shatteredpixeldungeon.superintelligence.scenario.RoomForcing;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GnollExile;
@@ -49,7 +56,7 @@ import java.util.function.Consumer;
 
 final class TeacherConductCases {
 
-	static final int CHECKS = 17;
+	static final int CHECKS = 20;
 
 	private static final String SEED = "TEACHER-A";
 
@@ -76,6 +83,87 @@ final class TeacherConductCases {
 		checkTheTeacherBuysFoodAndHealingFirst();
 		checkABurningHeroGoesToWater();
 		checkCalmChoicesAreTheHuntMacro();
+		checkAnAttackIsTheTactic();
+		checkACharmedHeroWaits();
+		checkALockedRoomIsOpenedAndItsStatueLeftAlone();
+	}
+
+	private static void checkAnAttackIsTheTactic(){
+		SPDEnv env = fresh( HeroClass.WARRIOR );
+		int cell = cellInLine( 1, 1 );
+		if (cell < 0){
+			fail.accept( "no open cell beside the hero, so no crab could be placed" );
+			return;
+		}
+		Mob crab = place( new Crab(), cell, true );
+		env.step( Action.WAIT, 0 );
+		DescentBot bot = new DescentBot();
+		int label = bot.label( env, Policy.HEAD_ACTION );
+		Action step = bot.primitive( Action.TACTIC );
+		boolean strikes = step != null && step.directional()
+				&& Dungeon.hero.pos + step.dx + step.dy * Dungeon.level.width() == crab.pos;
+		if (label != Action.TACTIC.index || !strikes) fail.accept( "beside a hunting crab the teacher labels "
+				+ ( label < 0 ? "nothing" : Action.values()[ label ].name() ) + " and TACTIC resolves to " + step + ": with two foes beside it the"
+				+ " trained policy struck a different one than the teacher 13% of the time, 26% in the last 10 steps before a death" );
+	}
+
+	private static void checkACharmedHeroWaits(){
+		SPDEnv env = fresh( HeroClass.WARRIOR );
+		int cell = cellInLine( 1, 1 );
+		if (cell < 0){
+			fail.accept( "no open cell beside the hero, so no charmer could be placed" );
+			return;
+		}
+		Mob crab = place( new Crab(), cell, true );
+		Buff.affect( Dungeon.hero, Charm.class, 10f ).object = crab.id();
+		env.step( Action.WAIT, 0 );
+		Action action = new DescentBot().act( env, new int[ 1 ] );
+		if (action != Action.WAIT) fail.accept( "charmed by the crab beside it the teacher chose " + action + ": a travel step into a foe it may"
+				+ " not strike spends no time, and the episode stalls" );
+	}
+
+	private static void checkALockedRoomIsOpenedAndItsStatueLeftAlone(){
+		SPDEnv env = fresh( HeroClass.WARRIOR );
+		RoomForcing.special( StatueRoom.class ).run();
+		if (RewardFixtures.descend( env )) env.step( Action.WAIT, 0 );
+		Level level = Dungeon.level;
+		StatueRoom room = null;
+		if (Dungeon.depth == 2 && level instanceof RegularLevel){
+			for (Room r : ((RegularLevel) level).rooms()) if (r instanceof StatueRoom) room = (StatueRoom) r;
+		}
+		int door = room == null ? -1 : level.pointToCell( room.entrance() ), outside = -1;
+		for (int d : PathFinder.NEIGHBOURS4){
+			if (door >= 0 && !room.inside( level.cellToPoint( door + d )) && level.passable[ door + d ]) outside = door + d;
+		}
+		Statue statue = null;
+		for (Mob mob : new ArrayList<>( level.mobs )){
+			if (mob instanceof Statue) statue = (Statue) mob;
+			else if (!(mob instanceof NPC)){
+				Actor.remove( mob );
+				level.mobs.remove( mob );
+			}
+		}
+		if (outside < 0 || statue == null || level.map[ door ] != Terrain.LOCKED_DOOR){
+			fail.accept( "no locked statue room on depth 2 of " + SEED + ", so opening one could not be tested" );
+			return;
+		}
+		for (Heap heap : new ArrayList<>( level.heaps.valueList() )) heap.destroy();
+		for (int c = 0; c < level.length(); c++) level.visited[ c ] = !room.inside( level.cellToPoint( c ));
+		Notes.add( new IronKey( Dungeon.depth ));
+		ScrollOfTeleportation.appear( Dungeon.hero, outside );
+		Dungeon.observe();
+		env.step( Action.WAIT, 0 );
+		DescentBot bot = new DescentBot();
+		int[] secondary = new int[ 1 ];
+		for (int i = 0; i < 6 && env.running() && level.map[ door ] == Terrain.LOCKED_DOOR; i++) env.step( bot.act( env, secondary ), secondary[ 0 ] );
+		if (level.map[ door ] == Terrain.LOCKED_DOOR){
+			fail.accept( "holding its key beside a locked door for 6 steps the teacher left it shut: locked rooms hold the laboratory's"
+					+ " strength potion and the library's scroll, and it reached floor 6 at 11.8 strength with 3.2 upgrades" );
+			return;
+		}
+		for (int i = 0; i < 40 && env.running() && statue.state == statue.PASSIVE; i++) env.step( bot.act( env, secondary ), secondary[ 0 ] );
+		if (statue.state != statue.PASSIVE || statue.HP < statue.HT) fail.accept( "inside the room it opened the teacher woke the statue (HP "
+				+ statue.HP + " of " + statue.HT + "): it stands still until struck, and killed 27 of 500 heroes that struck it" );
 	}
 
 	private static void checkCalmChoicesAreTheHuntMacro(){
