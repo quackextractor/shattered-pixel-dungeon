@@ -111,6 +111,10 @@ Floor 1 is solved: `teach-demo-31` reaches depth>=2 in ~90% of episodes, mean de
   - Locked rooms: opened with the floor's key since 2026-11-19; strength at floor 6+ 11.8 -> 12.2. Tengu's cell opens too, and
     the first heroes to bring him to half health crashed the headless game (fixed, `prison.tengu-phase`).
   - Stalls: sealed boss exit, ghost on the stairs, charmed hero; travel rules 3 and a wait. Stalled endings 43 -> 10 in 1500.
+  - Wraiths: 34 of 500 deaths came from skeleton remains opened by a travel step; travel rules 4 leave remains and tombs
+    alone. EVAL-0..1499: teacher 5.123, floor 6+ 688; policy `train-1119c` 4.995, floor 6+ 643.
+  - Teacher deaths at ab23d0817 (EVAL-0..499, 5.024): Goo 72, DM100 61, Skeleton 41, Swarm 36, Gnoll 34, Wraith 34, Crab 30,
+    Guard 25, Hunger 24, NecroSkeleton 22, Snake 18, Mimic 12.
   - Seen and open: on floor 9 a hero hit a necromancer's skeleton for 400 steps while the necromancer healed it; 15-20 runs in
     1500 end STALLED on floor 5 alternating `TRAVEL_STAIRS` and `TRAVEL_EXPLORE`; runs that rest out a floor's 1500 turns end
     as TURN_LIMIT (8 -> 15 in 1500 once food is bought).

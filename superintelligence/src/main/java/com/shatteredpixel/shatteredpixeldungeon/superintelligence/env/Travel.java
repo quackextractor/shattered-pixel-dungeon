@@ -34,7 +34,7 @@ public final class Travel {
 
 	private static final float GAS_MEMORY_TURNS = 30f;
 
-	public static final int RULES = 3;
+	public static final int RULES = 4;
 
 	public static int rules = RULES;
 
@@ -134,6 +134,7 @@ public final class Travel {
 	private static boolean[] passThrough( Level level, boolean[] walk ){
 		for (Heap heap : level.heaps.valueList()){
 			if (heap.type == Heap.Type.LOCKED_CHEST || heap.type == Heap.Type.CRYSTAL_CHEST) walk[ heap.pos ] = false;
+			if (rules >= 4 && (heap.type == Heap.Type.SKELETON || heap.type == Heap.Type.TOMB)) walk[ heap.pos ] = false;
 		}
 		for (Mob mob : level.mobs){
 			if (level.heroFOV[ mob.pos ] && (mob instanceof NPC || (rules >= 1 && peaceful( mob )))) walk[ mob.pos ] = false;
@@ -155,6 +156,7 @@ public final class Travel {
 	}
 
 	private static boolean collectable( Heap heap ){
+		if (rules >= 4 && heap.type == Heap.Type.SKELETON) return false;
 		if (heap.type != Heap.Type.HEAP && heap.type != Heap.Type.CHEST && heap.type != Heap.Type.SKELETON
 				&& heap.type != Heap.Type.REMAINS) return false;
 		return !(heap.peek() instanceof Dewdrop);

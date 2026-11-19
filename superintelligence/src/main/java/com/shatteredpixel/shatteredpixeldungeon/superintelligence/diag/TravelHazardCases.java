@@ -33,7 +33,7 @@ import java.util.function.Consumer;
 
 final class TravelHazardCases {
 
-	static final int CHECKS = 8;
+	static final int CHECKS = 9;
 
 	private static final String SEED = "SCN-1";
 
@@ -53,6 +53,7 @@ final class TravelHazardCases {
 		checkAHeroOnTheShoreLeavesBeforeTravellingOn();
 		checkNoTravelPathCrossesAPassiveExile();
 		checkTravelStopsShortOfStairsItCannotTake();
+		checkSkeletonRemainsAreLeftAlone();
 	}
 
 	private static SPDEnv fresh(){
@@ -248,6 +249,32 @@ final class TravelHazardCases {
 		exile.state = exile.HUNTING;
 		Travel.invalidate();
 		if (!Travel.passThrough( level )[ cell ]) fail.accept( "a hunting Gnoll Exile's cell is closed to travel, so travel no longer fights its way through" );
+	}
+
+	private static void checkSkeletonRemainsAreLeftAlone(){
+		fresh();
+		Level level = Dungeon.level;
+		int cell = -1;
+		for (int c = 0; c < level.length() && cell < 0; c++) if (level.distance( Dungeon.hero.pos, c ) >= 2 && open( c )) cell = c;
+		if (cell < 0){
+			fail.accept( "no open cell in view on depth 1 of " + SEED + ", so no remains could be placed" );
+			return;
+		}
+		for (Heap heap : new ArrayList<>( level.heaps.valueList() )) heap.destroy();
+		level.drop( new Food(), cell ).type = Heap.Type.SKELETON;
+		Dungeon.observe();
+		Travel.invalidate();
+		int target = Travel.target( Action.TRAVEL_ITEM, false );
+		boolean path = Travel.passThrough( level )[ cell ];
+		Travel.rules = 3;
+		Travel.invalidate();
+		int before = Travel.target( Action.TRAVEL_ITEM, false );
+		Travel.rules = Travel.RULES;
+		Travel.invalidate();
+		if (target >= 0 || path) fail.accept( "skeleton remains in view at " + cell + " are " + ( target >= 0 ? "a TRAVEL_ITEM target" : "open to travel paths" )
+				+ ": a cursed item in them raises a wraith, which killed 34 of 500 teachers" );
+		if (before != cell) fail.accept( "under travel rules 3 the remains at " + cell + " are not the TRAVEL_ITEM target (" + before
+				+ "), so recordings made before this rule replay differently" );
 	}
 
 	private static void checkTravelStopsShortOfStairsItCannotTake(){
