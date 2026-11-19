@@ -13,10 +13,9 @@ entry and leaves this list, or moves to `REJECTED.md`.
 - [ ] **Env CPU** (P3): structural only now (packed observation, travel masks per state version, incremental reward); point fixes measured as noise.
 - [ ] **Engine hot paths** (P5): `ShadowCaster`, `PathFinder`, scheduling; bit-identical only.
 - [ ] **GPU stall under normal use** (`issues.md` 41): an hours-long run with the new diagnostics; 30 minutes on 2026-11-15 did not stall.
-- [ ] **Policy below its teacher** (`issues.md` 20): 5.065 against a 5.325 teacher on EVAL-0..1499 (2026-11-19, `train-1119d`),
-      agreement 0.99. The policy follows the teacher through `HUNT`, `TACTIC` and `ITEM`; what is left is sampling at
-      temperature 1.0 (+0.09 at 0.5) and its own slot picks (+0.16 with the teacher's). Candidates: evaluate and play at a
-      lower temperature, let a macro carry the slot of a talent pick as `ITEM` does for items.
+- [ ] **Policy below its teacher** (`issues.md` 20): 5.188 against a 5.325 teacher on EVAL-0..1499 (2026-11-19, `train-1119d`
+      at 9dac74f99), agreement 0.99. The policy follows the teacher through `HUNT`, `TACTIC` and `ITEM`, and the teacher picks
+      the slot after `ITEM` and after a talent menu. What is left is sampling at temperature 1.0 (+0.09 at 0.5 on EVAL-0..499).
 - [ ] **Class kits** (`issues.md` 20): the Mage dies on floors 1-4 in 64% of runs, the Cleric in 49%; the teacher uses no
       Cloak of Shadows, Holy Tome or Duelist weapon ability.
 - [ ] **`viewcheck` diagnostics under load** : the continue-on-divergence child stalls inside a full run on a busy machine and
