@@ -1,6 +1,7 @@
 package com.shatteredpixel.shatteredpixeldungeon.superintelligence.policy;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
@@ -259,8 +260,15 @@ public final class DescentBot {
 		return null;
 	}
 
+	private static boolean bossHunting(){
+		for (Mob mob : Dungeon.hero.getVisibleEnemies()){
+			if (mob.isAlive() && mob.state == mob.HUNTING && mob.properties().contains( Char.Property.BOSS )) return true;
+		}
+		return false;
+	}
+
 	private static boolean dying(){
-		return Dungeon.hero.HP * 3 < Dungeon.hero.HT;
+		return Dungeon.hero.HP * (bossHunting() ? 2 : 3) < Dungeon.hero.HT;
 	}
 
 	private static int healSlot( SPDEnv env ){
@@ -363,10 +371,27 @@ public final class DescentBot {
 		return worn == null || armor.tier > worn.tier;
 	}
 
+	private static boolean oneUpgradeShort( Item item, Hero hero, boolean armour ){
+		if (item == null || (item.cursedKnown && item.cursed)) return false;
+		if (armour){
+			Armor worn = hero.belongings.armor();
+			return item instanceof Armor && worn != null && ((Armor) item).tier > worn.tier
+					&& ((Armor) item).STRReq( item.level() + 1 ) <= hero.STR();
+		}
+		Object held = hero.belongings.weapon();
+		return item instanceof MeleeWeapon && !(item instanceof MagesStaff) && held instanceof MeleeWeapon && !(held instanceof MagesStaff)
+				&& ((MeleeWeapon) item).tier > ((MeleeWeapon) held).tier && ((MeleeWeapon) item).STRReq( item.level() + 1 ) <= hero.STR();
+	}
+
 	private static int target( SPDEnv env ){
 		float[] mask = env.slotMask();
 		Hero hero = Dungeon.hero;
 		int first = -1;
+		for (boolean armour : new boolean[]{ true, false }){
+			for (int i = 0; i < mask.length; i++){
+				if (mask[ i ] > 0.5f && oneUpgradeShort( env.mapper().slot( i ), hero, armour )) return i;
+			}
+		}
 		for (Item want : new Item[]{ hero.belongings.armor(), hero.belongings.weapon() }){
 			for (int i = 0; i < mask.length; i++){
 				if (mask[ i ] < 0.5f) continue;

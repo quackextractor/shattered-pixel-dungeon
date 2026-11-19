@@ -13,9 +13,13 @@ entry and leaves this list, or moves to `REJECTED.md`.
 - [ ] **Env CPU** (P3): structural only now (packed observation, travel masks per state version, incremental reward); point fixes measured as noise.
 - [ ] **Engine hot paths** (P5): `ShadowCaster`, `PathFinder`, scheduling; bit-identical only.
 - [ ] **GPU stall under normal use** (`issues.md` 41): an hours-long run with the new diagnostics; 30 minutes on 2026-11-15 did not stall.
-- [ ] **Policy below its teacher** (`issues.md` 20): 3.913 against a 4.108 teacher on EVAL-0..1499 (2026-11-19, `train-1119`),
-      0.195 +/- 0.048 apart. On 2026-11-18 the gap was calm-time decisions, not combat; not re-measured since the fixes.
-- [ ] **Goo** (`issues.md` 20): the teacher reaches floor 5 in 658 of 1500 runs and passes it in 307; 351 runs end there.
+- [ ] **Policy below its teacher** (`issues.md` 20): 4.072 against a 4.255 teacher on EVAL-0..1499 (2026-11-19, `train-1119`
+      under the Goo rules, not retrained on them). On 2026-11-18 the gap was calm-time decisions, not combat; not re-measured.
+- [ ] **Goo** (`issues.md` 20): the teacher passes floor 5 in 423 of about 660 runs that reach it (64%, was 47%). Left: it is
+      still cornered in about a third of the decisions made during a charge, and never uses a consumable on Goo (at death the
+      pack holds Liquid Flame in 93 of 486 runs, Frost in 31, stones in most).
+- [ ] **Floors 1-3** (`issues.md` 20): 660 of 1500 teacher runs end there, to gnolls, swarms, crabs, burning and piranhas.
+- [ ] **Unblessed ankh** : the revival is not offered headless; the episode ends as a death (`CHANGELOG.md`, the reset fix).
 - [ ] **Magical fire and trap rooms** (`issues.md` 20): travel still enters `MagicalFireRoom` and `TrapsRoom`; the prototype gained
       +0.01 and +0.02 over pool and sentry alone, so they were left out of `TravelHazards`.
 - [ ] **Policy cannot see gas or fire** (`issues.md` 20): no `GridChannel` plane. The teacher's escape step is `TACTIC` since

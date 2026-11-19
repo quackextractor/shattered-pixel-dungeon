@@ -78,6 +78,19 @@ Floor 1 is solved: `teach-demo-31` reaches depth>=2 in ~90% of episodes, mean de
   - Floor 5 is now where runs end. Final depth, teacher: 1:88 2:217 3:355 4:182 5:351 6:137 7:100 8:61 9:8 10:1. It reaches Goo
     658 times in 1500 and passes 307 (47%); the trained policy reaches it 586 times and passes 273 (47%). 660 teacher runs
     still end on floors 1-3.
+- 2026-11-19, Goo (`out/evidence/probe-1119/`, 500 teacher recordings probed). The death causes read through `Rankings` were
+  stale for 101 of 486 deaths until a reset cleared `WndResurrect.instance` (commit 530bab7bd); read clean, the teacher's
+  deaths are Goo 124, Gnoll 41, Swarm 38, Crab 37, Burning 36, Piranha 32, DM100 26, Wraith 24, Skeleton 23, Snake 20.
+  - 219 Goo fights, 96 won. Goo's charged hit landed 333 times, 234 of them after three attacks in a row: with a wall behind
+    it the teacher found no cell farther away (45% of the decisions made during a charge) and kept hitting.
+  - A tier-2 weapon wins 51 of 71 fights, a tier-1 weapon 38 of 141; tier-2 armour 34 of 57 against 58 of 158. Of 122 heroes
+    dead at Goo 80 have 11 strength and 9 have 10: one short of tier 2, with 2.4 upgrades sunk into cloth armour.
+  - In the tree (commits cbe8d1063 and the one after): a dodge that looks for a cell out of the charge's reach within the
+    moves left and uses cover, a step to open ground when cornered, no door-dance against Goo, an upgrade spent to unlock
+    the next tier of armour then weapon, healing at half health against a boss. EVAL-0..1499: teacher 4.108 -> 4.255, floor
+    6+ 307 -> 423 (Goo passed 64% of the time); policy `train-1119` with no retraining 3.913 -> 4.072, floor 6+ 273 -> 397.
+  - Measured and left out: healing at half health everywhere (3.994 against 4.138), unknown potions on dry ground (4.124),
+    an upgrade for any spare armour of a higher tier (4.148; the one-upgrade-short rule is 4.172).
 - Stats: Upgrade scrolls could not be used at all headless (item picker, `CHANGELOG.md` Unreleased). Fixed;
   the teacher now reads, upgrades and equips, and explores before descending: 2.56 mean depth, floor 4+ 27
   of 200, 3 stalls. Upgrades stay scarce before death (mean armour +0.16, no tier-2 armour worn: it needs

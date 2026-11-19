@@ -7,9 +7,14 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.ToxicGas;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GnollExile;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Goo;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHaste;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfUpgrade;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Shortsword;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
@@ -27,7 +32,7 @@ import java.util.function.Consumer;
 
 final class TeacherConductCases {
 
-	static final int CHECKS = 8;
+	static final int CHECKS = 11;
 
 	private static final String SEED = "TEACHER-A";
 
@@ -45,6 +50,57 @@ final class TeacherConductCases {
 		checkAnUnknownPotionIsDrunkOnlyInWater( true );
 		checkAnUnknownPotionIsDrunkOnlyInWater( false );
 		checkTheWayOutOfGasIsTheTactic();
+		checkAnUpgradeUnlocksTheNextTier( true );
+		checkAnUpgradeUnlocksTheNextTier( false );
+		checkTheTeacherHealsEarlierAgainstABoss();
+	}
+
+	private static void checkAnUpgradeUnlocksTheNextTier( boolean withArmour ){
+		SPDEnv env = fresh( HeroClass.WARRIOR );
+		Hero hero = Dungeon.hero;
+		hero.STR = 11;
+		Shortsword sword = new Shortsword();
+		sword.identify();
+		sword.collect();
+		LeatherArmor leather = new LeatherArmor();
+		leather.identify();
+		if (withArmour) leather.collect();
+		new ScrollOfUpgrade().collect();
+		env.step( Action.WAIT, 0 );
+		DescentBot bot = new DescentBot();
+		int[] secondary = new int[ 1 ];
+		Item wanted = withArmour ? leather : sword;
+		for (int i = 0; i < 16 && env.running() && hero.belongings.armor() != wanted && hero.belongings.weapon() != wanted; i++){
+			env.step( bot.act( env, secondary ), secondary[ 0 ] );
+		}
+		if (hero.belongings.armor() != wanted && hero.belongings.weapon() != wanted){
+			fail.accept( "at 11 strength, carrying " + ( withArmour ? "leather armour and a shortsword" : "a shortsword" ) + " that need 12 and"
+					+ " one upgrade scroll, the teacher did not spend the scroll to unlock the " + wanted.getClass().getSimpleName()
+					+ ": it wears " + hero.belongings.armor().getClass().getSimpleName() + " +" + hero.belongings.armor().level() + " and holds "
+					+ hero.belongings.weapon().getClass().getSimpleName() + " +" + hero.belongings.weapon().level() );
+		}
+	}
+
+	private static Action besideHurt( Mob mob ){
+		SPDEnv env = fresh( HeroClass.WARRIOR );
+		Dungeon.hero.HP = Dungeon.hero.HT * 45 / 100;
+		new PotionOfHealing().collect();
+		int cell = cellInLine( 1, 1 );
+		if (cell < 0) return null;
+		place( mob, cell, true );
+		env.step( Action.WAIT, 0 );
+		return new DescentBot().act( env, new int[ 1 ] );
+	}
+
+	private static void checkTheTeacherHealsEarlierAgainstABoss(){
+		Action boss = besideHurt( new Goo() ), rat = besideHurt( new Rat() );
+		if (boss == null || rat == null){
+			fail.accept( "no open cell beside the hero, so healing against a boss could not be tested" );
+			return;
+		}
+		if (boss != Action.USE) fail.accept( "at 45% health beside a hunting Goo, holding a healing potion, the teacher chose " + boss
+				+ ": Goo's charged hit takes more than the third of health it waits for" );
+		if (rat == Action.USE) fail.accept( "at 45% health beside a rat the teacher drank its healing potion" );
 	}
 
 	private static void checkTheWayOutOfGasIsTheTactic(){
