@@ -121,6 +121,13 @@ Floor 1 is solved: `teach-demo-31` reaches depth>=2 in ~90% of episodes, mean de
     the Duelist's weapon ability.
   - `train-1119d` (30 minutes at 51ce3d3cd, a soak of every new rule): no exception, 41K turns/s as before, 6 of 6 of its
     longest recordings (`travel_rules=4`) verify; the policy reads 5.041 on EVAL-0..1499, 5.065 with talents.
+  - Where the policy still trails the teacher (EVAL-0..499, `train-1119d` at 92be7de38, teacher 5.368): sampled at temperature
+    1.0 it reads 5.110, at 0.5 5.204, at 0.1 5.166; at 0.1 with the teacher choosing slots and targets 5.324. So the gap is
+    sampling noise in the action head and the policy's own slot picks (which talent, which item), not a missing rule. Another
+    30 minutes (`train-1119e`) did not close it: 4.966 against 5.065 on EVAL-0..1499. Offering the wait for an approaching foe
+    as `TACTIC` changed nothing (5.108).
+  - `viewcheck` at 92be7de38: 37 recordings clean in two full runs; its continue-on-divergence diagnostic stalled in both
+    (the child applied no step for 120 s) and passes when run alone with `--only duelist-death-last`, on the same tree.
   - Seen and open: on floor 9 a hero hit a necromancer's skeleton for 400 steps while the necromancer healed it; 15-20 runs in
     1500 end STALLED on floor 5 alternating `TRAVEL_STAIRS` and `TRAVEL_EXPLORE`; runs that rest out a floor's 1500 turns end
     as TURN_LIMIT (8 -> 15 in 1500 once food is bought).
