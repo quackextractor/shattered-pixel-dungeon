@@ -131,6 +131,13 @@ Floor 1 is solved: `teach-demo-31` reaches depth>=2 in ~90% of episodes, mean de
     Closed the same day: two more full runs and 13 isolated runs did not stall. The child froze mid-run (frames 480-600 of
     646), not at exit. The diagnostic now counts the step a stalled child reached (42 against 10 proves the flag), and any
     stalled child leaves a thread dump in `out/evidence/viewcheck-stalls/`; what froze it is open until one lands there.
+  - Later on 2026-11-19 (2dc6a477e..9db91380b), EVAL-0..1499 teacher 5.325 -> 5.713, floor 6+ 750 -> 838: class kits (Cleric
+    Guiding Light, Duelist lunge, Mage close zap, Rogue cloak before a foe arrives), rest to full on a boss floor, close on
+    Tengu, walk out of Tengu's pause and around his dart traps. By class, dead on floors 1-4: Cleric 50% -> 28%, Mage 51% ->
+    33%, Rogue 42% -> 40%, Duelist 35% -> 31%. Temperature: `train-1119d` reads 5.188 at 1.0, 5.193 at 0.7, 5.273 at 0.5, 5.250
+    at 0.3; at 0.5 and not retrained it reads 5.627 under the final teacher. The Tengu fight is now measured on a bench
+    (`out/analysis/fa1118/TenguBench.java`): 25 of 120 wins with a level-13 kit, where 51 of 120 runs used to stall in
+    `FIGHT_PAUSE`. Goo is still the first killer (66 of 500); five attempts on it measured worse and are listed in `TODO.md`.
   - Seen and open: on floor 9 a hero hit a necromancer's skeleton for 400 steps while the necromancer healed it; 15-20 runs in
     1500 end STALLED on floor 5 alternating `TRAVEL_STAIRS` and `TRAVEL_EXPLORE`; runs that rest out a floor's 1500 turns end
     as TURN_LIMIT (8 -> 15 in 1500 once food is bought).

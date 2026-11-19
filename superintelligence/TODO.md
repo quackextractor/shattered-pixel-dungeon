@@ -13,12 +13,16 @@ entry and leaves this list, or moves to `REJECTED.md`.
 - [ ] **Env CPU** (P3): structural only now (packed observation, travel masks per state version, incremental reward); point fixes measured as noise.
 - [ ] **Engine hot paths** (P5): `ShadowCaster`, `PathFinder`, scheduling; bit-identical only.
 - [ ] **GPU stall under normal use** (`issues.md` 41): an hours-long run with the new diagnostics; 30 minutes on 2026-11-15 did not stall.
-- [ ] **Policy below its teacher** (`issues.md` 20): 5.188 against a 5.325 teacher on EVAL-0..1499 (2026-11-19, `train-1119d`
-      at 9dac74f99), agreement 0.99. The policy follows the teacher through `HUNT`, `TACTIC` and `ITEM`, and the teacher picks
-      the slot after `ITEM` and after a talent menu. What is left is sampling at temperature 1.0 (+0.09 at 0.5 on EVAL-0..499).
-- [ ] **Goo** (`issues.md` 20): the teacher passes floor 5 in 423 of about 660 runs that reach it (64%, was 47%). Left: it is
-      still cornered in about a third of the decisions made during a charge, and never uses a consumable on Goo (at death the
-      pack holds Liquid Flame in 93 of 486 runs, Frost in 31, stones in most).
+- [ ] **Train on the late 2026-11-19 teacher rules** (`issues.md` 20): `train-1119d`, not retrained, reads 5.627 at temperature
+      0.5 against a 5.713 teacher on EVAL-0..1499 (was 5.188 at 1.0 against 5.325). Temperature is settled (0.5, `README.md`);
+      the rest is labels it has never trained on (Mage close zap, Rogue cloak, boss-floor rest, Tengu). One 30-minute run
+      resumed from `train-1119d`, when the GPU and about 15 GB are free (a game held both on 2026-11-19).
+- [ ] **Goo** (`issues.md` 20): still the first killer, 66 of 500 teacher runs at 5.73 (`p12-teacher`), 46 of them on floor 5.
+      Lost fights take 14.6 damage from charged hits against 4.4 in won ones; 30 of 508 charged turns have no cell out of
+      reach. Measured and dropped on 2026-11-19: higher corner-escape cap, stepping to a neighbour with a dodge, Liquid Flame
+      thrown at Goo (out of water he is rarely 3+ cells off), healing at 60% or 70% against a boss. Kept: rest to full on a
+      boss floor. Untried: drinking a known Haste (held at 8% of Goo encounters), fighting from cells that keep a dodge open
+      before Goo pumps.
 - [ ] **Floors 1-3** (`issues.md` 20): 660 of 1500 teacher runs end there, to gnolls, swarms, crabs, burning and piranhas.
 - [ ] **Unblessed ankh**: the revival is not offered headless; the episode ends as a death (`CHANGELOG.md`, the reset fix).
 - [ ] **Crystal and golden keys** (`issues.md` 20): only iron-key doors are opened; locked chests and crystal doors are not.
