@@ -49,7 +49,7 @@ import java.util.function.Consumer;
 
 final class TeacherConductCases {
 
-	static final int CHECKS = 16;
+	static final int CHECKS = 17;
 
 	private static final String SEED = "TEACHER-A";
 
@@ -75,6 +75,22 @@ final class TeacherConductCases {
 		checkTheGambleNeedsAFoeBeside();
 		checkTheTeacherBuysFoodAndHealingFirst();
 		checkABurningHeroGoesToWater();
+		checkCalmChoicesAreTheHuntMacro();
+	}
+
+	private static void checkCalmChoicesAreTheHuntMacro(){
+		for (int percent : new int[]{ 40, 100 }){
+			SPDEnv env = fresh( HeroClass.WARRIOR );
+			Dungeon.hero.HP = Dungeon.hero.HT * percent / 100;
+			env.step( Action.WAIT, 0 );
+			DescentBot bot = new DescentBot();
+			int label = bot.label( env, Policy.HEAD_ACTION );
+			Action step = bot.primitive( Action.HUNT );
+			boolean right = percent == 40 ? step == Action.REST : step == Action.TRAVEL_ITEM || step == Action.TRAVEL_EXPLORE;
+			if (label != Action.HUNT.index || !right) fail.accept( "calm at " + percent + "% health the teacher labels "
+					+ ( label < 0 ? "nothing" : Action.values()[ label ].name() ) + " and HUNT resolves to " + step + ": resting and travelling"
+					+ " are where the policy leaves the teacher (88-92% agreement against 99% on a macro), so they are offered as HUNT" );
+		}
 	}
 
 	private static void checkABurningHeroGoesToWater(){
