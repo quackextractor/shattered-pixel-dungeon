@@ -100,9 +100,10 @@ public final class DescentBot {
 				secondary[ 0 ] = TalentChoice.pick( env );
 				return Action.MENU_SELECT;
 			case MENU:
+				if (ClassKit.spellMenu()) secondary[ 0 ] = ClassKit.GUIDING_LIGHT_OPTION;
 				return legal( mask, Action.MENU_SELECT ) ? Action.MENU_SELECT : Action.CANCEL;
 			case TARGETING:
-				int seat = aimSeat( env, shootable() );
+				int seat = aimSeat( env, aimed() );
 				if (seat < 0) return Action.CANCEL;
 				if (!labelling) executed( env, Action.USE, seat );
 				secondary[ 0 ] = seat;
@@ -152,6 +153,7 @@ public final class DescentBot {
 		Action tactic = tactics.act( mask, rangedSlot( env ) >= 0 && legal( mask, Action.USE ) );
 		tacticStep = tactic;
 		if (tactic != null) return tactic;
+		if (ClassKit.staffBlowTarget( hero ) != null && rangedSlot( env ) >= 0 && legal( mask, Action.USE )) return Action.USE;
 		tacticStep = attack( mask );
 		if (tacticStep == null && foeBeside() && legal( mask, Action.WAIT )) tacticStep = Action.WAIT;
 		if (tacticStep != null) return tacticStep;
@@ -353,8 +355,14 @@ public final class DescentBot {
 		return -1;
 	}
 
+	private Mob aimed(){
+		Mob far = shootable();
+		return far != null ? far : ClassKit.staffBlowTarget( Dungeon.hero );
+	}
+
 	private int rangedSlot( SPDEnv env ){
-		if (aimSeat( env, shootable() ) < 0) return -1;
+		Mob far = shootable();
+		if (aimSeat( env, far != null ? far : ClassKit.staffBlowTarget( Dungeon.hero ) ) < 0) return -1;
 		float[] mask = env.slotMask();
 		for (int i = 0; i < mask.length; i++){
 			Item item = env.mapper().slot( i );
@@ -364,7 +372,9 @@ public final class DescentBot {
 				if (imbued != null && imbued.curCharges > 0) return i;
 				continue;
 			}
-			if (item instanceof SpiritBow || item instanceof MissileWeapon) return i;
+			if (far == null) continue;
+			if (item instanceof SpiritBow || item instanceof MissileWeapon || ClassKit.castsGuidingLight( item, Dungeon.hero )
+					|| ClassKit.lunges( item, Dungeon.hero, shootable() )) return i;
 			if (item instanceof Wand && ((Wand) item).curCharges > 0) return i;
 		}
 		return -1;

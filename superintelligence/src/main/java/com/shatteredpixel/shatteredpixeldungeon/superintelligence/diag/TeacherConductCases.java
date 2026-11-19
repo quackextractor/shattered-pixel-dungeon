@@ -518,14 +518,14 @@ final class TeacherConductCases {
 		else if (rat.isAlive() && rat.HP == rat.HT) fail.accept( "the rat behind the Gnoll Exile was never hurt, so the aim was not tested" );
 	}
 
-	private static SPDEnv fresh( HeroClass heroClass ){
+	static SPDEnv fresh( HeroClass heroClass ){
 		SPDEnv env = new SPDEnv( new EnvConfig(), HeadlessGame.install() );
 		env.reset( SEED, heroClass );
 		Dungeon.hero.HP = Dungeon.hero.HT = 1000;
 		return env;
 	}
 
-	private static int cellInLine( int least, int most ){
+	static int cellInLine( int least, int most ){
 		Hero hero = Dungeon.hero;
 		for (int c = 0; c < Dungeon.level.length(); c++){
 			int distance = Dungeon.level.distance( hero.pos, c );
@@ -536,7 +536,7 @@ final class TeacherConductCases {
 		return -1;
 	}
 
-	private static Mob place( Mob mob, int cell, boolean hunting ){
+	static Mob place( Mob mob, int cell, boolean hunting ){
 		mob.pos = cell;
 		GameScene.add( mob );
 		if (hunting){

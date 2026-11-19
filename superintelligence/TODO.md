@@ -16,8 +16,9 @@ entry and leaves this list, or moves to `REJECTED.md`.
 - [ ] **Policy below its teacher** (`issues.md` 20): 5.188 against a 5.325 teacher on EVAL-0..1499 (2026-11-19, `train-1119d`
       at 9dac74f99), agreement 0.99. The policy follows the teacher through `HUNT`, `TACTIC` and `ITEM`, and the teacher picks
       the slot after `ITEM` and after a talent menu. What is left is sampling at temperature 1.0 (+0.09 at 0.5 on EVAL-0..499).
-- [ ] **Class kits** (`issues.md` 20): the Mage dies on floors 1-4 in 64% of runs, the Cleric in 49%; the teacher uses no
-      Cloak of Shadows, Holy Tome or Duelist weapon ability.
+- [ ] **Class kits** (`issues.md` 20): Guiding Light, the Rapier lunge and the Mage's close zap are in (2026-11-19). Dead on
+      floors 1-4 at EVAL-0..1499: Rogue 42%, Duelist 31%, Mage 33%, Cleric 28%, Huntress 22%, Warrior 19%. Left: the Rogue's
+      Cloak of Shadows.
 - [ ] **Goo** (`issues.md` 20): the teacher passes floor 5 in 423 of about 660 runs that reach it (64%, was 47%). Left: it is
       still cornered in about a third of the decisions made during a charge, and never uses a consumable on Goo (at death the
       pack holds Liquid Flame in 93 of 486 runs, Frost in 31, stones in most).
