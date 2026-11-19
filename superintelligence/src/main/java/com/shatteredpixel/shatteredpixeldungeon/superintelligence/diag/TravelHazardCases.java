@@ -1,0 +1,178 @@
+package com.shatteredpixel.shatteredpixeldungeon.superintelligence.diag;
+
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Piranha;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTeleportation;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
+import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.Room;
+import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.special.PoolRoom;
+import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.special.SentryRoom;
+import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.special.SpecialRoom;
+import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.special.ToxicGasRoom;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
+import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Action;
+import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.EnvConfig;
+import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.SPDEnv;
+import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Travel;
+import com.shatteredpixel.shatteredpixeldungeon.superintelligence.headless.HeadlessGame;
+import com.shatteredpixel.shatteredpixeldungeon.superintelligence.scenario.RoomForcing;
+import com.watabou.utils.PathFinder;
+import com.watabou.utils.Point;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+final class TravelHazardCases {
+
+	static final int CHECKS = 5;
+
+	private static final String SEED = "SCN-1";
+
+	private static final List< Class< ? extends SpecialRoom > > ROOMS = List.of( PoolRoom.class, SentryRoom.class, ToxicGasRoom.class );
+
+	private static Consumer< String > fail;
+
+	private TravelHazardCases(){}
+
+	static void run( Consumer< String > report ){
+		fail = report;
+		checkASeenHazardRoomHoldsNoItemTarget();
+		checkASeenHazardRoomIsNoFrontier();
+		checkAnUnseenRoomIsStillExplored();
+		checkAHeroInsideAHazardTravelsOut();
+		checkPiranhaWaterClosesOnceThePiranhaIsSeen();
+	}
+
+	private static SPDEnv fresh(){
+		SPDEnv env = new SPDEnv( new EnvConfig(), HeadlessGame.install() );
+		env.reset( SEED, HeroClass.WARRIOR );
+		Dungeon.hero.HP = Dungeon.hero.HT = 1000;
+		return env;
+	}
+
+	private static SpecialRoom roomOnDepthTwo( SPDEnv env, Class< ? extends SpecialRoom > type ){
+		RoomForcing.special( type ).run();
+		if (RewardFixtures.descend( env )) env.step( Action.WAIT, 0 );
+		if (Dungeon.depth == 2 && Dungeon.level instanceof RegularLevel){
+			for (Room room : ((RegularLevel) Dungeon.level).rooms()) if (type.isInstance( room )) return type.cast( room );
+		}
+		fail.accept( "no " + type.getSimpleName() + " on depth 2 of " + SEED + ", so this case measured nothing" );
+		return null;
+	}
+
+	private static Point point( int cell ){
+		return Dungeon.level.cellToPoint( cell );
+	}
+
+	private static boolean within( Room room, int cell ){
+		Point p = point( cell );
+		return p.x >= room.left && p.x <= room.right && p.y >= room.top && p.y <= room.bottom;
+	}
+
+	private static int besideDoor( SpecialRoom room, boolean inside ){
+		int door = Dungeon.level.pointToCell( room.entrance() );
+		for (int d : PathFinder.NEIGHBOURS4){
+			if (room.inside( point( door + d )) == inside && Dungeon.level.passable[ door + d ]) return door + d;
+		}
+		return -1;
+	}
+
+	private static void know( Room room, boolean interior ){
+		Level level = Dungeon.level;
+		for (int c = 0; c < level.length(); c++) level.visited[ c ] = interior || !room.inside( point( c ));
+	}
+
+	private static void stand( int cell ){
+		ScrollOfTeleportation.appear( Dungeon.hero, cell );
+		Dungeon.observe();
+		Travel.invalidate();
+	}
+
+	private static void checkASeenHazardRoomHoldsNoItemTarget(){
+		for (Class< ? extends SpecialRoom > type : ROOMS){
+			SpecialRoom room = roomOnDepthTwo( fresh(), type );
+			if (room == null) continue;
+			for (Heap heap : new ArrayList<>( Dungeon.level.heaps.valueList() )) if (!room.inside( point( heap.pos ))) heap.destroy();
+			know( room, true );
+			stand( besideDoor( room, false ));
+			int target = Travel.target( Action.TRAVEL_ITEM, false );
+			if (target >= 0) fail.accept( "outside a " + type.getSimpleName() + " the hero has seen, TRAVEL_ITEM targets the heap at " + target
+					+ " inside it, so the teacher and the policy walk in for the loot" );
+		}
+	}
+
+	private static void checkASeenHazardRoomIsNoFrontier(){
+		SpecialRoom room = roomOnDepthTwo( fresh(), SentryRoom.class );
+		if (room == null) return;
+		know( room, false );
+		Dungeon.level.visited[ besideDoor( room, true ) ] = true;
+		stand( besideDoor( room, false ));
+		int target = Travel.target( Action.TRAVEL_EXPLORE, false );
+		if (target >= 0) fail.accept( "with one cell of a SentryRoom seen and the rest of the floor known, TRAVEL_EXPLORE targets " + target
+				+ (within( room, target ) ? " in the room" : " outside it") + ", so exploring walks into the sentry's fire" );
+	}
+
+	private static void checkAnUnseenRoomIsStillExplored(){
+		SpecialRoom room = roomOnDepthTwo( fresh(), SentryRoom.class );
+		if (room == null) return;
+		know( room, false );
+		stand( besideDoor( room, false ));
+		int target = Travel.target( Action.TRAVEL_EXPLORE, false );
+		if (target != Dungeon.level.pointToCell( room.entrance() )) fail.accept( "with nothing inside a SentryRoom seen, TRAVEL_EXPLORE targets "
+				+ target + " and not its door, so travel acts on a room the hero has not looked into" );
+	}
+
+	private static void checkAHeroInsideAHazardTravelsOut(){
+		SPDEnv env = fresh();
+		SpecialRoom room = roomOnDepthTwo( env, PoolRoom.class );
+		if (room == null) return;
+		know( room, true );
+		stand( besideDoor( room, true ));
+		env.step( Action.WAIT, 0 );
+		for (int i = 0; i < 12 && env.running() && within( room, Dungeon.hero.pos ); i++) env.step( Action.TRAVEL_STAIRS, 0 );
+		if (within( room, Dungeon.hero.pos )) fail.accept( "a hero inside a seen PoolRoom was still in it after 12 TRAVEL_STAIRS steps, at "
+				+ Dungeon.hero.pos + ": a hazard the hero stands in must stay open to walk out of" );
+	}
+
+	private static boolean open( int cell ){
+		Level level = Dungeon.level;
+		return level.heroFOV[ cell ] && level.passable[ cell ] && !level.avoid[ cell ] && Actor.findChar( cell ) == null
+				&& level.heaps.get( cell ) == null && level.getTransition( cell ) == null;
+	}
+
+	private static void checkPiranhaWaterClosesOnceThePiranhaIsSeen(){
+		fresh();
+		Level level = Dungeon.level;
+		int pool = -1;
+		for (int c = 0; c < level.length() && pool < 0; c++){
+			if (level.distance( Dungeon.hero.pos, c ) >= 3 && open( c ) && open( c + 1 )) pool = c;
+		}
+		if (pool < 0){
+			fail.accept( "no two open cells in view on depth 1 of " + SEED + ", so piranha water could not be tested" );
+			return;
+		}
+		Level.set( pool, Terrain.WATER );
+		Level.set( pool + 1, Terrain.WATER );
+		if (!Travel.walkable( level )[ pool + 1 ]){
+			fail.accept( "water with no piranha seen in it is closed to travel at " + ( pool + 1 ));
+			return;
+		}
+		Piranha piranha = Piranha.random();
+		piranha.pos = pool;
+		GameScene.add( piranha );
+		Dungeon.observe();
+		if (Travel.walkable( level )[ pool + 1 ]){
+			fail.accept( "water joined to a piranha in view at " + pool + " is still open to travel, so TRAVEL_ITEM wades in" );
+			return;
+		}
+		Travel.remember();
+		level.heroFOV[ pool ] = false;
+		if (Travel.walkable( level )[ pool + 1 ]) fail.accept( "piranha water reopened to travel as soon as the piranha left view" );
+	}
+}

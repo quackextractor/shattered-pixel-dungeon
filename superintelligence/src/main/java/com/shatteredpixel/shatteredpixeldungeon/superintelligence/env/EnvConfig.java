@@ -29,6 +29,9 @@ public class EnvConfig {
 	public int actorStepLimit = 20000;
 
 
+	public int travelRules = Travel.RULES;
+
+
 	public int stallLimit = 120;
 
 
@@ -189,6 +192,7 @@ public class EnvConfig {
 		out.writeInt( turnLimitPerFloor );
 		out.writeInt( turnLimitTotal );
 		out.writeInt( actorStepLimit );
+		out.writeInt( travelRules );
 		out.writeInt( stallLimit );
 		out.writeInt( freeStepBudget );
 		out.writeFloat( turnCost );
@@ -251,6 +255,7 @@ public class EnvConfig {
 		turnLimitPerFloor = in.readInt();
 		turnLimitTotal = in.readInt();
 		actorStepLimit = in.readInt();
+		travelRules = in.readInt();
 		stallLimit = in.readInt();
 		freeStepBudget = in.readInt();
 		turnCost = in.readFloat();
@@ -313,6 +318,7 @@ public class EnvConfig {
 		c.turnLimitPerFloor = turnLimitPerFloor;
 		c.turnLimitTotal = turnLimitTotal;
 		c.actorStepLimit = actorStepLimit;
+		c.travelRules = travelRules;
 		c.stallLimit = stallLimit;
 		c.freeStepBudget = freeStepBudget;
 		c.allowEquipping = allowEquipping;

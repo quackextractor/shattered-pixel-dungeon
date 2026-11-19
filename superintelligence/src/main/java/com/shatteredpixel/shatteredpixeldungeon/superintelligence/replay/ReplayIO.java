@@ -67,6 +67,8 @@ public class ReplayIO {
 			out.newLine();
 			out.write( "actor_step_limit=" + replay.actorStepLimit );
 			out.newLine();
+			out.write( "travel_rules=" + replay.travelRules );
+			out.newLine();
 out.write( "termination=" + replay.termination );
   			out.newLine();
 out.write( "reward_profile=" + replay.rewardProfile.key() );
@@ -280,6 +282,7 @@ out.write( "reward_profile=" + replay.rewardProfile.key() );
 				case "stall_limit": replay.stallLimit = Integer.parseInt( value ); break;
 				case "free_step_budget": replay.freeStepBudget = Integer.parseInt( value ); break;
 				case "actor_step_limit": replay.actorStepLimit = Integer.parseInt( value ); break;
+				case "travel_rules": replay.travelRules = Integer.parseInt( value ); break;
 
 				case "termination": replay.termination = value; break;
 				case "reward_profile":
@@ -310,6 +313,7 @@ out.write( "reward_profile=" + replay.rewardProfile.key() );
 		config.stallLimit = replay.stallLimit;
 		config.freeStepBudget = replay.freeStepBudget;
 		config.actorStepLimit = replay.actorStepLimit;
+		config.travelRules = replay.travelRules;
 		config.rewardProfile = replay.rewardProfile;
 		return config;
 	}
@@ -382,6 +386,7 @@ out.write( "reward_profile=" + replay.rewardProfile.key() );
 		env.config().stallLimit = replayed.stallLimit;
 		env.config().freeStepBudget = replayed.freeStepBudget;
 		env.config().actorStepLimit = replayed.actorStepLimit;
+		env.config().travelRules = replayed.travelRules;
 		env.reset( replay.seedText, heroClass, hook );
 		if (observer != null) observer.onReset();
 

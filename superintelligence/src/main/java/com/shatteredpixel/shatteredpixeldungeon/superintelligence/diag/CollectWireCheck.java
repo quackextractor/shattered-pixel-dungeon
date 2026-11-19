@@ -104,6 +104,7 @@ public final class CollectWireCheck {
 		sample.turnLimitPerFloor = 1500;
 		sample.maxSlots = 32;
 		sample.allowEquipping = false;
+		sample.travelRules = 3;
 		sample.termination = "DEATH";
 
 		sample.rewardProfile = RewardProfile.DEPTH_ONLY;
@@ -188,6 +189,11 @@ public final class CollectWireCheck {
 		if (back.maxSlots != sample.maxSlots || back.allowEquipping != sample.allowEquipping ){
 			fail( "the header did not carry the slot width or the equipping rule, so a recorded slot"
 					+ " index cannot be resolved the same way twice" );
+			return;
+		}
+		if (back.travelRules != sample.travelRules ){
+			fail( "the header lost its travel rules: " + sample.travelRules + " -> " + back.travelRules
+					+ ", so a worker's recording replays its TRAVEL steps under rules it was not made with" );
 			return;
 		}
 		if (back.turnLimitPerFloor != sample.turnLimitPerFloor || back.depth != sample.depth

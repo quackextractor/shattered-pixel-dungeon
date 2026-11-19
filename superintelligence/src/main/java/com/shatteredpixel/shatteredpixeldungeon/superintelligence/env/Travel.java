@@ -31,6 +31,10 @@ public final class Travel {
 
 	private static final float GAS_MEMORY_TURNS = 30f;
 
+	public static final int RULES = 1;
+
+	public static int rules = RULES;
+
 	private static Level committedLevel;
 
 	private static Level gasLevel;
@@ -142,9 +146,11 @@ public final class Travel {
 		}
 		boolean built = false;
 		int best = -1;
+		boolean[] hazards = TravelHazards.cells( level );
 		for (Heap heap : level.heaps.valueList()){
 			if (!level.visited[ heap.pos ] || !collectable( heap ) || left.get( heap.pos )) continue;
 			if (heap.pos == hero) return hero;
+			if (hazards[ heap.pos ]) continue;
 			if (!built){
 				PathFinder.buildDistanceMap( hero, passThrough( level ) );
 				built = true;
@@ -165,8 +171,9 @@ public final class Travel {
 			return committed;
 		}
 		int best = -1;
+		boolean[] hazards = TravelHazards.cells( level );
 		for (int c = 0; c < level.length(); c++){
-			if (c == hero || PathFinder.distance[ c ] == Integer.MAX_VALUE || !bordersUnknown( level, c )) continue;
+			if (c == hero || hazards[ c ] || PathFinder.distance[ c ] == Integer.MAX_VALUE || !bordersUnknown( level, c )) continue;
 			if (best < 0 || PathFinder.distance[ c ] < PathFinder.distance[ best ]) best = c;
 		}
 		frontierEarly = false;
@@ -202,6 +209,8 @@ public final class Travel {
 				if (c + d >= 0 && c + d < walk.length) walk[ c + d ] = false;
 			}
 		}
+		boolean[] hazard = TravelHazards.cells( level );
+		if (!hazard[ Dungeon.hero.pos ]) for (int c = 0; c < walk.length; c++) if (hazard[ c ]) walk[ c ] = false;
 		walk[ Dungeon.hero.pos ] = true;
 		return walk;
 	}
@@ -209,6 +218,7 @@ public final class Travel {
 	public static void remember(){
 		Level level = Dungeon.level;
 		if (level == null) return;
+		TravelHazards.remember( level );
 		if (gasLevel != level){
 			gasLevel = level;
 			gasSeenAt = new float[ level.length() ];

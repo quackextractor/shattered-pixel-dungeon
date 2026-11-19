@@ -37,6 +37,8 @@ public class Replay {
 
 	public int actorStepLimit = DEFAULTS.actorStepLimit;
 
+	public int travelRules;
+
 	public com.shatteredpixel.shatteredpixeldungeon.superintelligence.reward.RewardProfile rewardProfile
 			= com.shatteredpixel.shatteredpixeldungeon.superintelligence.reward.RewardProfile.DEFAULT;
 

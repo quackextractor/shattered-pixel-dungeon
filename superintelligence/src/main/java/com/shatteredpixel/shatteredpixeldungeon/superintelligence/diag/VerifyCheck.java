@@ -253,6 +253,7 @@ public class VerifyCheck {
 		copy.stallLimit = 12;
 		copy.freeStepBudget = 13;
 		copy.actorStepLimit = 14;
+		copy.travelRules = 15;
 		EnvConfig read;
 		try {
 			File file = File.createTempFile( "spd-verifycheck", ".replay" );
@@ -264,10 +265,10 @@ public class VerifyCheck {
 			return;
 		}
 		if (read.turnLimitTotal != 11 || read.stallLimit != 12 || read.freeStepBudget != 13
-				|| read.actorStepLimit != 14){
-			fail( where, "wrote 11/12/13/14, read back " + read.turnLimitTotal + "/" + read.stallLimit + "/"
-					+ read.freeStepBudget + "/" + read.actorStepLimit
-					+ ", so verify replays under limits the run never had" );
+				|| read.actorStepLimit != 14 || read.travelRules != 15){
+			fail( where, "wrote 11/12/13/14 and travel rules 15, read back " + read.turnLimitTotal + "/" + read.stallLimit + "/"
+					+ read.freeStepBudget + "/" + read.actorStepLimit + " and " + read.travelRules
+					+ ", so verify replays under limits or travel rules the run never had" );
 		}
 	}
 

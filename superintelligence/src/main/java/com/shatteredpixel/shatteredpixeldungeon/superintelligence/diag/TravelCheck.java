@@ -19,7 +19,7 @@ import java.util.List;
 
 public class TravelCheck {
 
-	private static final int CHECKS = 10;
+	private static final int CHECKS = 10 + TravelHazardCases.CHECKS;
 
 	private static final String[] SEEDS = { "TRAVEL-A", "TRAVEL-B", "TRAVEL-C", "TRAVEL-D", "TRAVEL-E", "TRAVEL-F" };
 
@@ -39,6 +39,7 @@ public class TravelCheck {
 		checkTheTeacherCollects();
 		checkARootedHeroIsOfferedNoMove();
 		checkMagicalSleepIsNotAStall();
+		TravelHazardCases.run( TravelCheck::fail );
 
 		if (failures.isEmpty()){
 			System.out.println( "[OK]     travel actions: " + CHECKS + " checks passed" );

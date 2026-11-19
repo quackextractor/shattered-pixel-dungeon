@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-final class RoomForcing {
+public final class RoomForcing {
 
 	private RoomForcing(){}
 
@@ -23,7 +23,7 @@ final class RoomForcing {
 
 	private static final int SECRETS_PER_REGION = 4;
 
-	static Runnable special( Class< ? extends SpecialRoom > type ){
+	public static Runnable special( Class< ? extends SpecialRoom > type ){
 		return () -> SpecialRoom.runSpecials = front( type, SpecialRoom.runSpecials );
 	}
 

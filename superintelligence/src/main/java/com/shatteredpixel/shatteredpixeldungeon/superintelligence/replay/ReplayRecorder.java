@@ -39,6 +39,7 @@ private final Replay replay = new Replay();
 			replay.stallLimit = config.stallLimit;
 			replay.freeStepBudget = config.freeStepBudget;
 			replay.actorStepLimit = config.actorStepLimit;
+			replay.travelRules = config.travelRules;
 			replay.rewardProfile = config.rewardProfile;
 			rngFingerprint = config.recordRngFingerprint;
 		} else {

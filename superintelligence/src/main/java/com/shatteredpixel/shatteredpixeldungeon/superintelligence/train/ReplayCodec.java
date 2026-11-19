@@ -30,6 +30,7 @@ public final class ReplayCodec {
 		out.writeInt( replay.stallLimit );
 		out.writeInt( replay.freeStepBudget );
 		out.writeInt( replay.actorStepLimit );
+		out.writeInt( replay.travelRules );
 		out.writeUTF( replay.termination );
 		out.writeUTF( replay.rewardProfile.key() );
 		out.writeUTF( replay.scenario );
@@ -79,6 +80,7 @@ public final class ReplayCodec {
 		replay.stallLimit = in.readInt();
 		replay.freeStepBudget = in.readInt();
 		replay.actorStepLimit = in.readInt();
+		replay.travelRules = in.readInt();
 		replay.termination = in.readUTF();
 		replay.rewardProfile =
 				com.shatteredpixel.shatteredpixeldungeon.superintelligence.reward.RewardProfile

@@ -147,6 +147,7 @@ public class ActionMapper {
 
 
 	public void actionMask( EnvMode mode, float[] mask ){
+		Travel.rules = config.travelRules;
 		for (int i = 0; i < mask.length; i++) mask[i] = 0f;
 
 		if (mode == EnvMode.MENU){
@@ -316,6 +317,7 @@ public class ActionMapper {
 	public boolean apply( Action action, int slotOrTarget ){
 		if (action == null) return false;
 		Hero hero = hero();
+		Travel.rules = config.travelRules;
 		Travel.remember();
 
 		if (hero.resting && action != Action.REST){
