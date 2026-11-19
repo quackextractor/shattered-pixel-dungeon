@@ -3,8 +3,10 @@ package com.shatteredpixel.shatteredpixeldungeon.superintelligence.diag;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GnollExile;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Piranha;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
+import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTeleportation;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel;
@@ -30,7 +32,7 @@ import java.util.function.Consumer;
 
 final class TravelHazardCases {
 
-	static final int CHECKS = 5;
+	static final int CHECKS = 6;
 
 	private static final String SEED = "SCN-1";
 
@@ -47,6 +49,7 @@ final class TravelHazardCases {
 		checkAnUnseenRoomIsStillExplored();
 		checkAHeroInsideAHazardTravelsOut();
 		checkPiranhaWaterClosesOnceThePiranhaIsSeen();
+		checkNoTravelPathCrossesAPassiveExile();
 	}
 
 	private static SPDEnv fresh(){
@@ -174,5 +177,28 @@ final class TravelHazardCases {
 		Travel.remember();
 		level.heroFOV[ pool ] = false;
 		if (Travel.walkable( level )[ pool + 1 ]) fail.accept( "piranha water reopened to travel as soon as the piranha left view" );
+	}
+
+	private static void checkNoTravelPathCrossesAPassiveExile(){
+		fresh();
+		Level level = Dungeon.level;
+		int cell = -1;
+		for (int d : PathFinder.NEIGHBOURS8) if (cell < 0 && open( Dungeon.hero.pos + d )) cell = Dungeon.hero.pos + d;
+		if (cell < 0){
+			fail.accept( "no open cell beside the hero on depth 1 of " + SEED + ", so a Gnoll Exile could not be placed" );
+			return;
+		}
+		for (Heap heap : new ArrayList<>( level.heaps.valueList() )) heap.destroy();
+		level.drop( new Food(), cell );
+		GnollExile exile = new GnollExile();
+		exile.pos = cell;
+		GameScene.add( exile );
+		Dungeon.observe();
+		Travel.invalidate();
+		if (Travel.step( Action.TRAVEL_ITEM, false ) == cell) fail.accept( "TRAVEL_ITEM steps onto a passive Gnoll Exile standing on a ration at "
+				+ cell + ", and a step onto a mob is an attack" );
+		exile.state = exile.HUNTING;
+		Travel.invalidate();
+		if (!Travel.passThrough( level )[ cell ]) fail.accept( "a hunting Gnoll Exile's cell is closed to travel, so travel no longer fights its way through" );
 	}
 }

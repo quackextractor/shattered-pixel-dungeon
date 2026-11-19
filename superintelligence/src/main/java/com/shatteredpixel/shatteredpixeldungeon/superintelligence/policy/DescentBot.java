@@ -95,9 +95,10 @@ public final class DescentBot {
 			case MENU:
 				return legal( mask, Action.MENU_SELECT ) ? Action.MENU_SELECT : Action.CANCEL;
 			case TARGETING:
-				if (env.targetMask()[ ActionMapper.ADJACENT_COUNT ] < 0.5f) return Action.CANCEL;
-				if (!labelling) executed( env, Action.USE, ActionMapper.ADJACENT_COUNT );
-				secondary[ 0 ] = ActionMapper.ADJACENT_COUNT;
+				int seat = aimSeat( env, shootable() );
+				if (seat < 0) return Action.CANCEL;
+				if (!labelling) executed( env, Action.USE, seat );
+				secondary[ 0 ] = seat;
 				return Action.USE;
 			case WORLD:
 				return world( env, mask );
@@ -246,7 +247,7 @@ public final class DescentBot {
 		int width = Dungeon.level.width();
 		int hero = Dungeon.hero.pos;
 		for (Mob mob : Dungeon.hero.getVisibleEnemies()){
-			if (!mob.isAlive() || !Dungeon.level.adjacent( mob.pos, hero )) continue;
+			if (!mob.isAlive() || !Dungeon.level.adjacent( mob.pos, hero ) || Travel.peaceful( mob )) continue;
 			int dx = mob.pos % width - hero % width;
 			int dy = mob.pos / width - hero / width;
 			for (Action a : Action.values()){
@@ -295,9 +296,15 @@ public final class DescentBot {
 		return shotsWithoutDamage.getOrDefault( mob.id(), 0 ) >= FUTILE_SHOTS && hpWhenShot.getOrDefault( mob.id(), -1 ) == mob.HP;
 	}
 
+	private static int aimSeat( SPDEnv env, Mob target ){
+		for (int i = ActionMapper.ADJACENT_COUNT; target != null && i < ActionMapper.SELF_TARGET; i++){
+			if (env.mapper().targetCell( i ) == target.pos) return i;
+		}
+		return -1;
+	}
+
 	private int rangedSlot( SPDEnv env ){
-		Mob target = shootable();
-		if (target == null) return -1;
+		if (aimSeat( env, shootable() ) < 0) return -1;
 		float[] mask = env.slotMask();
 		for (int i = 0; i < mask.length; i++){
 			Item item = env.mapper().slot( i );
@@ -318,7 +325,7 @@ public final class DescentBot {
 		Mob best = null;
 		for (Mob mob : hero.getVisibleEnemies()){
 			int range = Dungeon.level.distance( hero.pos, mob.pos );
-			if (!mob.isAlive() || range < 2 || futile( mob )) continue;
+			if (!mob.isAlive() || range < 2 || futile( mob ) || Travel.peaceful( mob )) continue;
 			if (new Ballistica( hero.pos, mob.pos, Ballistica.PROJECTILE ).collisionPos != mob.pos) continue;
 			if (best == null || range < Dungeon.level.distance( hero.pos, best.pos )) best = mob;
 		}

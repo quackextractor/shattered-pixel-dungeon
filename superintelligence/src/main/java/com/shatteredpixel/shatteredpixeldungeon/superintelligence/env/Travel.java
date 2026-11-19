@@ -13,6 +13,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Inferno;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.ParalyticGas;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.StenchGas;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.ToxicGas;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GnollExile;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
 import com.shatteredpixel.shatteredpixeldungeon.items.Dewdrop;
@@ -117,12 +118,16 @@ public final class Travel {
 			if (heap.type == Heap.Type.LOCKED_CHEST || heap.type == Heap.Type.CRYSTAL_CHEST) walk[ heap.pos ] = false;
 		}
 		for (Mob mob : level.mobs){
-			if (level.heroFOV[ mob.pos ] && mob instanceof NPC) walk[ mob.pos ] = false;
+			if (level.heroFOV[ mob.pos ] && (mob instanceof NPC || (rules >= 1 && peaceful( mob )))) walk[ mob.pos ] = false;
 		}
 		for (int c = 0; c < walk.length; c++){
 			if (level.map[ c ] == Terrain.ALCHEMY) walk[ c ] = false;
 		}
 		return walk;
+	}
+
+	public static boolean peaceful( Mob mob ){
+		return mob instanceof GnollExile && mob.state == mob.PASSIVE;
 	}
 
 	private static int stairs(){

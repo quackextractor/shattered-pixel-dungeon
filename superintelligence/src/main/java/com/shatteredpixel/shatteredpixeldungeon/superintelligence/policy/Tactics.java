@@ -198,7 +198,7 @@ public final class Tactics {
 			if (dodge != null) return dodge;
 		}
 		for (Mob mob : Dungeon.hero.getVisibleEnemies()){
-			if (mob.isAlive() && level.adjacent( mob.pos, hero.pos ) && mob.surprisedBy( hero )){
+			if (mob.isAlive() && level.adjacent( mob.pos, hero.pos ) && mob.surprisedBy( hero ) && !Travel.peaceful( mob )){
 				Action hit = DescentBot.toward( mask, hero.pos, mob.pos );
 				if (hit != null){
 					endDance();
