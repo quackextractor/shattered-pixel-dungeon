@@ -146,7 +146,7 @@ public final class DescentBot {
 		lastHp = hero.HP;
 		if (dying() && !hero.getVisibleEnemies().isEmpty() && healSlot( env ) >= 0 && legal( mask, Action.USE )) return Action.USE;
 		if (hero.buff( Burning.class ) != null && !Dungeon.level.water[ hero.pos ]){
-			tacticStep = toWater( mask );
+			tacticStep = toWater( mask, DOUSE_REACH );
 			if (tacticStep != null) return tacticStep;
 		}
 		Action tactic = tactics.act( mask, rangedSlot( env ) >= 0 && legal( mask, Action.USE ) );
@@ -171,8 +171,8 @@ public final class DescentBot {
 		boolean famished = hunger != null && hunger.hunger() >= Hunger.HUNGRY;
 		boolean calm = !hurt && !famished && hero.getVisibleEnemies().isEmpty() && legal( mask, Action.REST );
 		boolean fed = foodSlot( env ) >= 0;
-		Action buy = hero.getVisibleEnemies().isEmpty() ? shopping.step( mask ) : null;
-		if (buy != null) return buy;
+		tacticStep = hero.getVisibleEnemies().isEmpty() ? shopping.step( mask ) : null;
+		if (tacticStep != null) return tacticStep;
 		if (calm && hero.HP * 10 < hero.HT * (fed ? 9 : 6)) return Action.REST;
 		if (legal( mask, Action.TRAVEL_ITEM )) return Action.TRAVEL_ITEM;
 		if (legal( mask, Action.TRAVEL_EXPLORE )) return Action.TRAVEL_EXPLORE;
@@ -282,16 +282,16 @@ public final class DescentBot {
 
 	private static final int DOUSE_REACH = 8;
 
-	private static Action toWater( float[] mask ){
+	private static Action toWater( float[] mask, int reach ){
 		Level level = Dungeon.level;
 		int hero = Dungeon.hero.pos;
 		boolean[] walk = new boolean[ level.length() ];
 		for (int c = 0; c < walk.length; c++) walk[ c ] = level.passable[ c ] && Travel.known( level, c );
 		for (Mob mob : level.mobs) walk[ mob.pos ] = false;
-		PathFinder.buildDistanceMap( hero, walk, DOUSE_REACH );
+		PathFinder.buildDistanceMap( hero, walk, reach );
 		int best = -1;
 		for (int c = 0; c < walk.length; c++){
-			if (!level.water[ c ] || PathFinder.distance[ c ] > DOUSE_REACH) continue;
+			if (!level.water[ c ] || PathFinder.distance[ c ] > reach) continue;
 			if (best < 0 || PathFinder.distance[ c ] < PathFinder.distance[ best ]) best = c;
 		}
 		return best < 0 ? null : toward( mask, hero, PathFinder.getStep( hero, best, walk ) );

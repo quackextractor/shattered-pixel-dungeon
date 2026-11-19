@@ -180,6 +180,10 @@ final class TeacherConductCases {
 		env.step( Action.WAIT, 0 );
 		int healing = held( PotionOfHealing.class );
 		DescentBot bot = new DescentBot();
+		int label = bot.label( env, Policy.HEAD_ACTION );
+		if (label != Action.TACTIC.index) fail.accept( "the teacher's first step toward a shop item is labelled "
+				+ ( label < 0 ? "nothing" : Action.values()[ label ].name() ) + ", not TACTIC: a plain move is a label the policy has to learn"
+				+ " cell by cell, and it takes TACTIC whenever it is offered" );
 		int[] secondary = new int[ 1 ];
 		for (int i = 0; i < 80 && env.running() && Dungeon.gold > 0; i++) env.step( bot.act( env, secondary ), secondary[ 0 ] );
 		if (held( SmallRation.class ) < rations || held( PotionOfHealing.class ) < healing + potions){
