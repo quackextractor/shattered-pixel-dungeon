@@ -37,6 +37,7 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.quest.RitualSiteRoo
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.quest.RotGardenRoom;
 import com.shatteredpixel.shatteredpixeldungeon.plants.Rotberry;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Action;
+import com.shatteredpixel.shatteredpixeldungeon.superintelligence.policy.DescentBot;
 import com.watabou.utils.PathFinder;
 
 import java.util.ArrayList;
@@ -65,6 +66,7 @@ final class PrisonScenarios {
 		all.add( descend().covers( PrisonLevel.class ));
 		all.add( tengu().covers( Tengu.class, PrisonBossLevel.class ));
 		all.add( tenguSecondPhase() );
+		all.add( tenguPauseWalk() );
 		return all;
 	}
 
@@ -237,26 +239,45 @@ final class PrisonScenarios {
 
 	private static Scenario tenguSecondPhase(){
 		return new Scenario( "prison.tengu-phase", "bring Tengu to half health so that he leaves his cell", HeroClass.WARRIOR,
-				( world, kit ) -> {
-					world.clearMobs();
-					kit.sturdy().strength( 30 ).level( 30 );
-					int door = lockedDoor();
-					if (door < 0) throw new NoFixture( "floor 10 has no locked cell door" );
-					Notes.add( new IronKey( Dungeon.depth ));
-					ScrollOfTeleportation.appear( Dungeon.hero, door - world.level().width() );
-				},
-				d -> {
-					int door = lockedDoor();
-					d.move( door );
-					d.waitFor( () -> Dungeon.level.map[ door ] != Terrain.LOCKED_DOOR, 3 );
-					d.move( door );
-					d.move( door + Dungeon.level.width() );
-					Tengu tengu = d.world().find( Tengu.class );
+				PrisonScenarios::besideTengusCell, PrisonScenarios::tenguToHalf ).depth( 10 );
+	}
+
+	private static Scenario tenguPauseWalk(){
+		return new Scenario( "prison.tengu-pause", "the teacher walks out of Tengu's cell to start the arena", HeroClass.WARRIOR,
+				PrisonScenarios::besideTengusCell, d -> {
+					tenguToHalf( d );
 					PrisonBossLevel level = (PrisonBossLevel) Dungeon.level;
-					chase( d, tengu, () -> level.state() != PrisonBossLevel.State.FIGHT_START, 80 );
-					d.expect( level.state() != PrisonBossLevel.State.FIGHT_START, "80 steps left Tengu at " + tengu.HP + " of " + tengu.HT + " in his cell" );
-					d.expect( d.env().running(), "the second phase ended the episode: " + d.env().endReason() );
-				} ).depth( 10 );
+					DescentBot bot = new DescentBot();
+					int[] secondary = new int[ 1 ];
+					for (int i = 0; i < 60 && d.env().running() && level.state() == PrisonBossLevel.State.FIGHT_PAUSE; i++){
+						Action action = bot.act( d.env(), secondary );
+						d.step( action.kind == Action.Kind.MACRO ? bot.primitive( action ) : action, secondary[ 0 ] );
+					}
+					d.expect( level.state() == PrisonBossLevel.State.FIGHT_ARENA, "60 teacher steps after Tengu left his cell the level is "
+							+ level.state() + ": the floor is sealed and travel has no target, and 51 of 120 bench fights stalled there" );
+				} ).depth( 10 ).botDriven( 220 );
+	}
+
+	private static void besideTengusCell( World world, HeroKit kit ){
+		world.clearMobs();
+		kit.sturdy().strength( 30 ).level( 30 );
+		int door = lockedDoor();
+		if (door < 0) throw new NoFixture( "floor 10 has no locked cell door" );
+		Notes.add( new IronKey( Dungeon.depth ));
+		ScrollOfTeleportation.appear( Dungeon.hero, door - world.level().width() );
+	}
+
+	private static void tenguToHalf( Driver d ){
+		int door = lockedDoor();
+		d.move( door );
+		d.waitFor( () -> Dungeon.level.map[ door ] != Terrain.LOCKED_DOOR, 3 );
+		d.move( door );
+		d.move( door + Dungeon.level.width() );
+		Tengu tengu = d.world().find( Tengu.class );
+		PrisonBossLevel level = (PrisonBossLevel) Dungeon.level;
+		chase( d, tengu, () -> level.state() != PrisonBossLevel.State.FIGHT_START, 80 );
+		d.expect( level.state() != PrisonBossLevel.State.FIGHT_START, "80 steps left Tengu at " + tengu.HP + " of " + tengu.HT + " in his cell" );
+		d.expect( d.env().running(), "the second phase ended the episode: " + d.env().endReason() );
 	}
 
 	private static Scenario tengu(){

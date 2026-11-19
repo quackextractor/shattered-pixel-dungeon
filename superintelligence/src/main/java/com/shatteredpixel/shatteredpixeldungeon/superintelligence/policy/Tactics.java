@@ -170,6 +170,7 @@ public final class Tactics {
 	private static boolean[] walkable( Level level ){
 		boolean[] walk = Travel.passThrough( level );
 		for (Mob mob : level.mobs) walk[ mob.pos ] = false;
+		TenguArena.closeDartTraps( level, walk );
 		return walk;
 	}
 
@@ -306,6 +307,8 @@ public final class Tactics {
 			reset();
 			danceLevel = level;
 		}
+		Action pause = TenguArena.leavePause( mask );
+		if (pause != null) return pause;
 		Goo boss = goo();
 		if (boss != null){
 			Action dodge = fightGoo( mask, hero, level, boss );

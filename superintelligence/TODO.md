@@ -21,7 +21,6 @@ entry and leaves this list, or moves to `REJECTED.md`.
       pack holds Liquid Flame in 93 of 486 runs, Frost in 31, stones in most).
 - [ ] **Floors 1-3** (`issues.md` 20): 660 of 1500 teacher runs end there, to gnolls, swarms, crabs, burning and piranhas.
 - [ ] **Unblessed ankh**: the revival is not offered headless; the episode ends as a death (`CHANGELOG.md`, the reset fix).
-- [ ] **Tengu** (`issues.md` 20): the teacher opens his cell since 2026-11-19 and has no tactics for him.
 - [ ] **Crystal and golden keys** (`issues.md` 20): only iron-key doors are opened; locked chests and crystal doors are not.
 - [ ] **Unguarded indicator sites** (`ENGINE-CHANGES.md`): `SHIELD_OF_LIGHT`, `Ratmogrify`, `Feint`, `Pasty` read `TargetHealthIndicator.instance` unchecked.
 - [ ] **Necromancer** (`issues.md` 20): the teacher hits the summoned skeleton while the necromancer heals it.
