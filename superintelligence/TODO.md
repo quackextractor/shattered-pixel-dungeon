@@ -18,8 +18,6 @@ entry and leaves this list, or moves to `REJECTED.md`.
       the slot after `ITEM` and after a talent menu. What is left is sampling at temperature 1.0 (+0.09 at 0.5 on EVAL-0..499).
 - [ ] **Class kits** (`issues.md` 20): the Mage dies on floors 1-4 in 64% of runs, the Cleric in 49%; the teacher uses no
       Cloak of Shadows, Holy Tome or Duelist weapon ability.
-- [ ] **`viewcheck` diagnostics under load** : the continue-on-divergence child stalls inside a full run on a busy machine and
-      passes alone (2026-11-19).
 - [ ] **Goo** (`issues.md` 20): the teacher passes floor 5 in 423 of about 660 runs that reach it (64%, was 47%). Left: it is
       still cornered in about a third of the decisions made during a charge, and never uses a consumable on Goo (at death the
       pack holds Liquid Flame in 93 of 486 runs, Frost in 31, stones in most).

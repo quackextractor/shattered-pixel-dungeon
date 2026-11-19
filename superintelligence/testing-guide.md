@@ -42,6 +42,9 @@
   | --- | --- | --- |
   | `spd.replayContinueOnDiverge` | Writes a copy of `duelist-death-last.replay` with step 10's cell moved by one, plays it twice - once with the flag, once without - and compares how many steps each applied | **Every step with it, 11 without.** Dropping the flag fails it with both runs at 11 |
   | `spd.hidden` | Forks a child that calls `ReplayLauncher.windowConfig()` and halts, with and without the property, and reads what the launcher reported | **`hidden=false` without it, `hidden=true` with it** |
+  | stalled child | A child stalled after step 42 counts as 42 applied steps: that already proves the flag kept playing past the divergence | Red with the count removed |
+
+  A child that names no new step for `viewcheckStallSeconds` (120) is killed after its threads (`jstack`) and output are written to `out/evidence/viewcheck-stalls/<recording>-<pid>.txt`, so a frozen viewer leaves evidence instead of a bare `[WARN]`.
 
   The second deliberately **does not open a window**. `windowConfig()` reads the property, builds the configuration and prints `hidden=`; nothing constructs an `Lwjgl3Application`. The project's own record is that the viewer's defaults once made it take over the desktop during an unattended run, and a gate that did that to prove a flag was wired is a gate nobody runs. `-PspdHidden` is still not how you set it - that property lands on the *supervisor*, and the children are what open the window, which is exactly why it once looked set and was not.
 

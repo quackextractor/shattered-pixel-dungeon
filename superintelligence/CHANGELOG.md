@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `viewcheck` no longer fails its continue-on-divergence diagnostic when the "on" child freezes after it has already played past the divergence. Two full runs on 2026-11-19 failed with that child silent after step 42 of 44 (heartbeat stopped at frame 480 of 646), so the comparison read `on=null`; it did not recur in two more full runs or 13 isolated ones. A stalled child now counts the step it reached, which is the evidence the check needs (42 against 10), and every stalled child is dumped (`jstack` plus its output) to `out/evidence/viewcheck-stalls/` before it is killed. The per-child stall line is `[WARN]`; the verdict stays with the caller. New diagnostic: a child stalled after step 42 counts as 42 (red with the count removed).
+
 ### Changed
 - The teacher's step out of harmful gas or fire is offered as `TACTIC`. The observation has no plane for gas or fire, and on the teacher's 2941 escape steps the policy of `train-1118c` did not move 49.5% of the time. `DescentBot.world` now sets `tacticStep` to the `escape()` step, so the label is `TACTIC` and the macro resolves to the move. The same weights, not retrained, read 3.540 -> 3.734 mean depth on EVAL-0..499 (floor 4+ 209 -> 232, floor 6+ 64 -> 69). `teachercheck` case 16: in toxic gas the label is `TACTIC` and it resolves to a direction (red: `MOVE_SW` and null).
 

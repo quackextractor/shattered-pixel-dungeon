@@ -303,6 +303,7 @@ private static int diagnostics( File corpus ) throws IOException, InterruptedExc
 		List< String > problems = new ArrayList<>();
 
 		checkHiddenFlagReachesTheWindowConfig( problems );
+		checkAStalledChildStillCounts( problems );
 		checkContinueOnDivergeKeepsPlaying( corpus, problems );
 
 		if (problems.isEmpty()){
@@ -311,7 +312,7 @@ private static int diagnostics( File corpus ) throws IOException, InterruptedExc
 			return 0;
 		}
 
-		System.out.println( "[ERROR]  viewer diagnostics: " + problems.size() + " of 2 checks failed" );
+		System.out.println( "[ERROR]  viewer diagnostics: " + problems.size() + " of 3 checks failed" );
 		for (String p : problems) System.out.println( "        " + p );
 		return 1;
 	}
@@ -442,7 +443,15 @@ private static int diagnostics( File corpus ) throws IOException, InterruptedExc
 		while (matcher.find()){
 			found = Integer.parseInt( matcher.group( 1 ));
 		}
+		java.util.regex.Matcher stalled = java.util.regex.Pattern.compile( "halted: stalled after step (\\d+)" ).matcher( output );
+		if (found == null && stalled.find()) found = Integer.parseInt( stalled.group( 1 ));
 		return found;
+	}
+
+	private static void checkAStalledChildStillCounts( List< String > problems ){
+		Integer counted = appliedSteps( "[replay] halted: stalled after step 42\n" );
+		if (counted == null || counted != 42) problems.add( "a child that stalled after step 42 counted as " + counted
+				+ " applied steps, so a viewer that froze after proving the flag fails the flag's check" );
 	}
 
 
@@ -615,6 +624,24 @@ private static int diagnostics( File corpus ) throws IOException, InterruptedExc
 		return m.find() ? Integer.parseInt( m.group( 1 ) ) : -1;
 	}
 
+	private static final File STALL_DUMPS = new File( "superintelligence/out/evidence/viewcheck-stalls" );
+
+	private static void dumpStalled( File file, Process child, StringBuilder captured ){
+		File dump = new File( STALL_DUMPS, file.getName() + "-" + child.pid() + ".txt" );
+		String jstack = System.getProperty( "java.home" ) + File.separator + "bin" + File.separator + "jstack";
+		try {
+			STALL_DUMPS.mkdirs();
+			Process threads = new ProcessBuilder( jstack, String.valueOf( child.pid() ) ).redirectErrorStream( true ).redirectOutput( dump ).start();
+			if (!threads.waitFor( 30, TimeUnit.SECONDS )) threads.destroyForcibly();
+			String output;
+			synchronized (captured){ output = captured.toString(); }
+			java.nio.file.Files.writeString( dump.toPath(), "\n--- child output ---\n" + output, java.nio.file.StandardOpenOption.APPEND );
+			System.err.println( "        threads and output of the stalled child: " + dump.getPath() );
+		} catch (IOException | InterruptedException e){
+			System.err.println( "        could not dump the stalled child: " + e.getMessage() );
+		}
+	}
+
 	private static int runChild( File file, Map< String, String > overrides, StringBuilder sink,
 			boolean quiet ) throws IOException, InterruptedException {
 		String javaBin = System.getProperty( "java.home" )
@@ -688,9 +715,10 @@ private static int diagnostics( File corpus ) throws IOException, InterruptedExc
 
 		while (!child.waitFor( 1, TimeUnit.SECONDS )){
 			if (System.nanoTime() - progressed.get() > STALL_MS * 1_000_000L){
+				dumpStalled( file, child, captured );
 				child.destroyForcibly();
 				sink.append( "[replay] halted: stalled after step " ).append( lastStep.get() ).append( '\n' );
-				System.err.println( "[ERROR]  " + file.getName() + " applied no step for " + ( STALL_MS / 1000 )
+				System.err.println( "[WARN]   " + file.getName() + " applied no step for " + ( STALL_MS / 1000 )
 						+ "s after step " + lastStep.get() + "; the viewer stalled: " + lastBeat.get() );
 				return 1;
 			}

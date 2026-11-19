@@ -128,6 +128,9 @@ Floor 1 is solved: `teach-demo-31` reaches depth>=2 in ~90% of episodes, mean de
     as `TACTIC` changed nothing (5.108).
   - `viewcheck` at 92be7de38: 37 recordings clean in two full runs; its continue-on-divergence diagnostic stalled in both
     (the child applied no step for 120 s) and passes when run alone with `--only duelist-death-last`, on the same tree.
+    Closed the same day: two more full runs and 13 isolated runs did not stall. The child froze mid-run (frames 480-600 of
+    646), not at exit. The diagnostic now counts the step a stalled child reached (42 against 10 proves the flag), and any
+    stalled child leaves a thread dump in `out/evidence/viewcheck-stalls/`; what froze it is open until one lands there.
   - Seen and open: on floor 9 a hero hit a necromancer's skeleton for 400 steps while the necromancer healed it; 15-20 runs in
     1500 end STALLED on floor 5 alternating `TRAVEL_STAIRS` and `TRAVEL_EXPLORE`; runs that rest out a floor's 1500 turns end
     as TURN_LIMIT (8 -> 15 in 1500 once food is bought).
