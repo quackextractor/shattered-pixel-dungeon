@@ -162,6 +162,8 @@ public final class DescentBot {
 		tacticStep = escape;
 		if (escape != null) return escape;
 		if (rangedSlot( env ) >= 0 && legal( mask, Action.USE )) return Action.USE;
+		tacticStep = Tactics.charge( mask );
+		if (tacticStep != null) return tacticStep;
 		if (approaching() && waited < 2 && legal( mask, Action.WAIT )){
 			waited++;
 			return Action.WAIT;

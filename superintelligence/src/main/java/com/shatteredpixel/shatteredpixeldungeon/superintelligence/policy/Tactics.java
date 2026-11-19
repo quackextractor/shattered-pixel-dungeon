@@ -56,6 +56,21 @@ public final class Tactics {
 		waited = 0;
 	}
 
+	private static boolean ranged( Mob mob ){
+		return mob instanceof Shaman || mob instanceof GnollTrickster || mob instanceof DM100 || mob instanceof Eye
+				|| mob instanceof Warlock || mob instanceof Scorpio || mob instanceof Necromancer;
+	}
+
+	static Action charge( float[] mask ){
+		Hero hero = Dungeon.hero;
+		Mob nearest = null;
+		for (Mob mob : hunters()){
+			if (!ranged( mob ) || Dungeon.level.adjacent( mob.pos, hero.pos )) continue;
+			if (nearest == null || Dungeon.level.distance( hero.pos, mob.pos ) < Dungeon.level.distance( hero.pos, nearest.pos )) nearest = mob;
+		}
+		return nearest == null || hero.rooted ? null : stepTo( mask, nearest.pos );
+	}
+
 	static boolean leftAlone( Mob mob ){
 		return mob instanceof Piranha || Travel.peaceful( mob );
 	}
