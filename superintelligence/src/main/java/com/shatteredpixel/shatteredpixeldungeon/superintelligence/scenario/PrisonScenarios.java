@@ -64,6 +64,7 @@ final class PrisonScenarios {
 		all.add( rotGarden().covers( RotGardenRoom.class, RotLasher.class, RotHeart.class ));
 		all.add( descend().covers( PrisonLevel.class ));
 		all.add( tengu().covers( Tengu.class, PrisonBossLevel.class ));
+		all.add( tenguSecondPhase() );
 		return all;
 	}
 
@@ -232,6 +233,30 @@ final class PrisonScenarios {
 					d.until( () -> Dungeon.depth == 8, 100, () -> d.act( Action.TRAVEL_STAIRS ));
 					d.expect( Dungeon.depth == 8, "100 TRAVEL_STAIRS steps from depth 7 left the hero on depth " + Dungeon.depth );
 				} ).depth( 7 );
+	}
+
+	private static Scenario tenguSecondPhase(){
+		return new Scenario( "prison.tengu-phase", "bring Tengu to half health so that he leaves his cell", HeroClass.WARRIOR,
+				( world, kit ) -> {
+					world.clearMobs();
+					kit.sturdy().strength( 30 ).level( 30 );
+					int door = lockedDoor();
+					if (door < 0) throw new NoFixture( "floor 10 has no locked cell door" );
+					Notes.add( new IronKey( Dungeon.depth ));
+					ScrollOfTeleportation.appear( Dungeon.hero, door - world.level().width() );
+				},
+				d -> {
+					int door = lockedDoor();
+					d.move( door );
+					d.waitFor( () -> Dungeon.level.map[ door ] != Terrain.LOCKED_DOOR, 3 );
+					d.move( door );
+					d.move( door + Dungeon.level.width() );
+					Tengu tengu = d.world().find( Tengu.class );
+					PrisonBossLevel level = (PrisonBossLevel) Dungeon.level;
+					chase( d, tengu, () -> level.state() != PrisonBossLevel.State.FIGHT_START, 80 );
+					d.expect( level.state() != PrisonBossLevel.State.FIGHT_START, "80 steps left Tengu at " + tengu.HP + " of " + tengu.HT + " in his cell" );
+					d.expect( d.env().running(), "the second phase ended the episode: " + d.env().endReason() );
+				} ).depth( 10 );
 	}
 
 	private static Scenario tengu(){

@@ -476,7 +476,7 @@ public class PrisonBossLevel extends Level {
 				Actor.remove(tengu);
 				mobs.remove(tengu);
 				tengu.clearTime();
-				TargetHealthIndicator.instance.target(null);
+				if (TargetHealthIndicator.instance != null) TargetHealthIndicator.instance.target(null);
 				tengu.sprite.kill();
 				if (d != null) tengu.add(d);
 				

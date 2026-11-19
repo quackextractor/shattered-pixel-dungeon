@@ -73,6 +73,7 @@ survive that. Each of these is a guard, not a stub: with a renderer present ever
 | `Chrome.get()`, `ShadowBox`, `NinePatch`, `TextureCache`, `PlatformSupport` | tolerate a null GL context |
 | `ItemSpriteSheet.Icons.film()` | the icon film is built on first use, so an item constructor no longer forces a texture decode. The icon *indices* are game data and are still pure arithmetic |
 | `TargetHealthIndicator`, `AttackIndicator`, `QuickSlotButton` | null guards for headless operation |
+| `PrisonBossLevel.progress` | the same guard where Tengu leaves his cell at half health: `TargetHealthIndicator.instance` is null without a scene, and the first teacher runs to reach that phase (2026-11-19) died of the NullPointerException. Scenario `prison.tengu-phase` drives it. Still unguarded and not yet reached headless without a hand-made indicator: `Char.attack` and `Skeleton.die` under `SHIELD_OF_LIGHT`, `Ratmogrify`, `Feint`, `Pasty` |
 
 These are load-bearing for a code path most contributors will never run, which is worth stating
 rather than leaving implicit.
