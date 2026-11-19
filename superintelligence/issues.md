@@ -59,6 +59,25 @@ Floor 1 is solved: `teach-demo-31` reaches depth>=2 in ~90% of episodes, mean de
     the same 10 dungeons. There the policy reads 3.115 against the teacher's 2.850, on 90 unseen pool dungeons 2.789 against
     2.919. Suggestive of memorisation, not established: 10 seeds, and the first one carries most of it.
   - After the fixes the teacher's deaths are Goo 114 of 500 and Burning 80, then Gnoll, Exile, Crab, Swarm.
+- 2026-11-19, the fixes are in the tree (plan `plans/2026-11-18-teacher-travel-fixes.md`, commits deb9ce027..a30137a07, ledger
+  `out/evidence/fixes-1118/ledger.md`), each behind a gate case seen red: the staff charge check, `env.TravelHazards` (a seen
+  `PoolRoom`, `SentryRoom` or `ToxicGasRoom` and water a piranha was seen in are closed to travel), the passive Gnoll Exile left
+  alone, a better melee weapon equipped, unknown potions drunk when calm, at full health and in water, and the escape step
+  offered as `TACTIC`. On EVAL-0..1499 the teacher reads 4.108, floor 4+ 840, floor 6+ 307 (was 3.037 / 102 at floor 6+), and
+  the policy of `train-1118c` with no retraining 3.768, floor 4+ 716, floor 6+ 216 (was 2.765). By step on EVAL-0..499, teacher:
+  3.106 -> 3.790 (staff, rooms, piranha water) -> 3.830 (exile) -> 4.138 (weapon, potions); policy 2.806 -> 3.468 -> 3.540 ->
+  3.734 (escape as `TACTIC`). Magical fire and trap rooms are not in the rule (prototype +0.01 and +0.02).
+  - Recordings carry `travel_rules`; an absent key is 0, the rules before this change, so the corpus replays unchanged. Replaying
+    the six recordings the hazard rule diverged under the new rules instead left `goo-kill` stalled on depth 1.
+  - Paired on the 1500 seeds: teacher +1.071 +/- 0.050 (EVAL-500..1499, never used to choose a fix: +1.091 +/- 0.063), policy
+    with no retraining +1.003 +/- 0.047. Every hero gained; the Mage stays lowest (teacher 3.44, policy 3.29).
+  - 30 more minutes of training under the new teacher (`train-1119`, generations 2465-3041, resumed from `train-1118c`): 3.913,
+    floor 4+ 761, floor 6+ 273, agreement 0.883. That is +0.145 +/- 0.048 over the same weights before the run and 0.195 +/- 0.048
+    below the teacher. Since 2026-11-18 the policy went 2.765 -> 3.913 (+1.149 +/- 0.052). Training depth stayed 3.93-3.96 on the
+    10 active dungeons for the whole run.
+  - Floor 5 is now where runs end. Final depth, teacher: 1:88 2:217 3:355 4:182 5:351 6:137 7:100 8:61 9:8 10:1. It reaches Goo
+    658 times in 1500 and passes 307 (47%); the trained policy reaches it 586 times and passes 273 (47%). 660 teacher runs
+    still end on floors 1-3.
 - Stats: Upgrade scrolls could not be used at all headless (item picker, `CHANGELOG.md` Unreleased). Fixed;
   the teacher now reads, upgrades and equips, and explores before descending: 2.56 mean depth, floor 4+ 27
   of 200, 3 stalls. Upgrades stay scarce before death (mean armour +0.16, no tier-2 armour worn: it needs
