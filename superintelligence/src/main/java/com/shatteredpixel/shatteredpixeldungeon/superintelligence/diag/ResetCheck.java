@@ -27,7 +27,7 @@ import java.util.Random;
 
 public class ResetCheck {
 
-	private static final int CHECKS = 12;
+	private static final int CHECKS = 13;
 
 	private static final List< String > failures = new ArrayList<>();
 
@@ -61,6 +61,7 @@ public class ResetCheck {
 		checkWindowsLeaveNothingBehind( env );
 		checkACurseEffectForgetsItsCone( env );
 		checkAnInfoWindowDoesNotSurviveAReset( env );
+		checkAnAnkhDeathDoesNotSilenceTheNextRun( env );
 
 		if (failures.isEmpty()){
 			System.out.println( "[OK]     reset isolation: " + CHECKS + " checks passed" );
@@ -72,6 +73,22 @@ public class ResetCheck {
 		}
 	}
 
+
+	private static void checkAnAnkhDeathDoesNotSilenceTheNextRun( SPDEnv env ){
+		env.reset( SEEDS[ 0 ], HeroClass.WARRIOR );
+		new com.shatteredpixel.shatteredpixeldungeon.items.Ankh().collect();
+		Dungeon.hero.damage( Dungeon.hero.HT * 10, new com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger() );
+		if (com.shatteredpixel.shatteredpixeldungeon.windows.WndResurrect.instance == null){
+			fail( "a hero killed while carrying an unblessed ankh raised no resurrection window, so this case measured nothing" );
+			return;
+		}
+		env.reset( SEEDS[ 1 ], HeroClass.WARRIOR );
+		if (com.shatteredpixel.shatteredpixeldungeon.windows.WndResurrect.instance != null){
+			fail( "the resurrection window of a hero that died with an unblessed ankh is still pending after a reset."
+					+ " Dungeon.fail skips Rankings.submit while it is, so no later death in the process is recorded:"
+					+ " a probe of 500 recordings read a stale cause for 101 of 486 deaths" );
+		}
+	}
 
 	private static void checkAnInfoWindowDoesNotSurviveAReset( SPDEnv env ){
 		try {

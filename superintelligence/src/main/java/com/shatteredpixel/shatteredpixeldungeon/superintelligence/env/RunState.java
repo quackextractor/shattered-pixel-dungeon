@@ -28,6 +28,8 @@ public class RunState {
 
 		com.shatteredpixel.shatteredpixeldungeon.items.wands.CursedWand.forgetEffectAims();
 
+		com.shatteredpixel.shatteredpixeldungeon.windows.WndResurrect.instance = null;
+
 		com.shatteredpixel.shatteredpixeldungeon.windows.WndInfoItem.forgetInstance();
 		com.shatteredpixel.shatteredpixeldungeon.ui.TargetHealthIndicator.forgetInstance();
 
