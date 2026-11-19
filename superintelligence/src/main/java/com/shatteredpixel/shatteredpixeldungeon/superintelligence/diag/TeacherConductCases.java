@@ -7,7 +7,11 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GnollExile;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHaste;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Shortsword;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Action;
@@ -20,7 +24,7 @@ import java.util.function.Consumer;
 
 final class TeacherConductCases {
 
-	static final int CHECKS = 4;
+	static final int CHECKS = 7;
 
 	private static final String SEED = "TEACHER-A";
 
@@ -34,6 +38,49 @@ final class TeacherConductCases {
 		checkAPassiveExileIsLeftAlone( HeroClass.WARRIOR, 1, 1, "beside the hero" );
 		checkAPassiveExileIsLeftAlone( HeroClass.HUNTRESS, 3, 4, "in the line of fire" );
 		checkTheShotGoesToTheFoeNotTheExile();
+		checkABetterWeaponIsEquipped();
+		checkAnUnknownPotionIsDrunkOnlyInWater( true );
+		checkAnUnknownPotionIsDrunkOnlyInWater( false );
+	}
+
+	private static void checkABetterWeaponIsEquipped(){
+		SPDEnv env = fresh( HeroClass.WARRIOR );
+		Hero hero = Dungeon.hero;
+		hero.STR = 12;
+		Shortsword sword = new Shortsword();
+		sword.identify();
+		sword.collect();
+		env.step( Action.WAIT, 0 );
+		DescentBot bot = new DescentBot();
+		int[] secondary = new int[ 1 ];
+		for (int i = 0; i < 12 && env.running() && hero.belongings.weapon() != sword; i++) env.step( bot.act( env, secondary ), secondary[ 0 ] );
+		if (hero.belongings.weapon() != sword) fail.accept( "a tier-2 shortsword the Warrior has the strength for stayed in the pack for 12"
+				+ " teacher steps; it still holds " + hero.belongings.weapon() );
+	}
+
+	private static void checkAnUnknownPotionIsDrunkOnlyInWater( boolean water ){
+		SPDEnv env = fresh( HeroClass.WARRIOR );
+		Hero hero = Dungeon.hero;
+		PotionOfHaste potion = new PotionOfHaste();
+		if (potion.isKnown()){
+			fail.accept( "a fresh Warrior already knows the potion of haste, so identifying by drinking could not be tested" );
+			return;
+		}
+		potion.collect();
+		if (water) Level.set( hero.pos, Terrain.WATER );
+		env.step( Action.WAIT, 0 );
+		DescentBot bot = new DescentBot();
+		int[] secondary = new int[ 1 ];
+		for (int i = 0; i < 6 && env.running(); i++){
+			boolean wet = Dungeon.level.water[ hero.pos ];
+			env.step( bot.act( env, secondary ), secondary[ 0 ] );
+			if (hero.belongings.getItem( PotionOfHaste.class ) != null) continue;
+			if (!wet) fail.accept( "the teacher drank an unknown potion on dry ground on step " + ( i + 1 )
+					+ ": only water puts out the fire one of them starts" );
+			return;
+		}
+		if (water) fail.accept( "calm, at full health and standing in water, the teacher kept an unknown potion for 6 steps;"
+				+ " it then meets it for the first time when dying" );
 	}
 
 	private static int provokedAt( SPDEnv env, GnollExile exile, int steps ){

@@ -17,6 +17,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfUpgrade;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.SpiritBow;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.MissileWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
@@ -341,8 +342,17 @@ public final class DescentBot {
 			if (item instanceof PotionOfStrength && item.isIdentified()) return i;
 			if (item instanceof ScrollOfUpgrade || (item instanceof Scroll && !((Scroll) item).isKnown())) return i;
 			if (item instanceof Armor && betterArmor( (Armor) item, hero )) return i;
+			if (item instanceof MeleeWeapon && betterWeapon( (MeleeWeapon) item, hero )) return i;
+			if (item instanceof Potion && !((Potion) item).isKnown() && hero.HP >= hero.HT && Dungeon.level.water[ hero.pos ]) return i;
 		}
 		return -1;
+	}
+
+	private static boolean betterWeapon( MeleeWeapon weapon, Hero hero ){
+		Object held = hero.belongings.weapon();
+		if (weapon.cursedKnown && weapon.cursed) return false;
+		if (weapon.STRReq() > hero.STR() || weapon instanceof MagesStaff || held instanceof MagesStaff) return false;
+		return held == null || (held instanceof MeleeWeapon && weapon.tier > ((MeleeWeapon) held).tier);
 	}
 
 	private static boolean betterArmor( Armor armor, Hero hero ){
