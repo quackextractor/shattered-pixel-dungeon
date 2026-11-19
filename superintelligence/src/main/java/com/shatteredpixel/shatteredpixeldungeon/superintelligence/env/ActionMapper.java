@@ -145,7 +145,6 @@ public class ActionMapper {
 		return sb.toString();
 	}
 
-
 	public void actionMask( EnvMode mode, float[] mask ){
 		Travel.rules = config.travelRules;
 		for (int i = 0; i < mask.length; i++) mask[i] = 0f;
@@ -312,7 +311,6 @@ public class ActionMapper {
 		if (!AlchemyAction.brewing( hero() )) return java.util.List.of();
 		return AlchemyAction.recipes( hero() );
 	}
-
 
 	public boolean apply( Action action, int slotOrTarget ){
 		if (action == null) return false;

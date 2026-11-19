@@ -63,9 +63,12 @@ final class TravelHazardCases {
 		RoomForcing.special( type ).run();
 		if (RewardFixtures.descend( env )) env.step( Action.WAIT, 0 );
 		if (Dungeon.depth == 2 && Dungeon.level instanceof RegularLevel){
-			for (Room room : ((RegularLevel) Dungeon.level).rooms()) if (type.isInstance( room )) return type.cast( room );
+			for (Room room : ((RegularLevel) Dungeon.level).rooms()){
+				if (type.isInstance( room ) && besideDoor( type.cast( room ), true ) >= 0 && besideDoor( type.cast( room ), false ) >= 0) return type.cast( room );
+			}
 		}
-		fail.accept( "no " + type.getSimpleName() + " on depth 2 of " + SEED + ", so this case measured nothing" );
+		fail.accept( "no " + type.getSimpleName() + " with an open cell on each side of its door on depth 2 of " + SEED
+				+ ", so this case measured nothing" );
 		return null;
 	}
 
@@ -102,6 +105,10 @@ final class TravelHazardCases {
 			SpecialRoom room = roomOnDepthTwo( fresh(), type );
 			if (room == null) continue;
 			for (Heap heap : new ArrayList<>( Dungeon.level.heaps.valueList() )) if (!room.inside( point( heap.pos ))) heap.destroy();
+			if (Dungeon.level.heaps.valueList().isEmpty()){
+				fail.accept( "the " + type.getSimpleName() + " on depth 2 of " + SEED + " holds no heap, so its loot could not be tested" );
+				continue;
+			}
 			know( room, true );
 			stand( besideDoor( room, false ));
 			int target = Travel.target( Action.TRAVEL_ITEM, false );

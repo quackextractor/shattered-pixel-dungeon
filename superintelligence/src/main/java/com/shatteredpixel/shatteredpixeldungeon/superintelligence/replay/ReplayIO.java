@@ -303,7 +303,6 @@ out.write( "reward_profile=" + replay.rewardProfile.key() );
 		return replay;
 	}
 
-
 	public static EnvConfig configFor( Replay replay ){
 		EnvConfig config = new EnvConfig();
 		config.turnLimitPerFloor = replay.turnLimitPerFloor;
@@ -318,7 +317,6 @@ out.write( "reward_profile=" + replay.rewardProfile.key() );
 		return config;
 	}
 
-
 	public static class Verification {
 		public double score;
 		public int depth;
@@ -327,12 +325,9 @@ out.write( "reward_profile=" + replay.rewardProfile.key() );
 		public boolean diverged;
 		public int divergedAt = -1;
 
-
 		public String divergence = "";
 
-
 		public int unwatchableAt = -1;
-
 
 		public String unwatchable = "";
 
