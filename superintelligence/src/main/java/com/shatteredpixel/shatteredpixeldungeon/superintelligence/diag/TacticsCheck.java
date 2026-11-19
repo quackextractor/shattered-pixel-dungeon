@@ -10,10 +10,13 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Goo;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Swarm;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
+import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Action;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.EnvConfig;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.SPDEnv;
+import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Travel;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.headless.HeadlessGame;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.headless.HeadlessServices;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.policy.DescentBot;
@@ -22,7 +25,7 @@ import com.watabou.utils.PathFinder;
 
 public class TacticsCheck {
 
-	private static final int CHECKS = 8;
+	private static final int CHECKS = 12;
 	private static final String[] SEEDS = { "TACT-A", "TACT-B", "TACT-C", "TACT-D", "TACT-E", "TACT-F", "TACT-G", "TACT-H", "TACT-I", "TACT-J" };
 
 	private static SPDEnv env;
@@ -36,6 +39,10 @@ public class TacticsCheck {
 		checkADoorBuysASurpriseAttack();
 		checkAFastEnemyIsNotDanced();
 		checkAChargeIsDodged();
+		checkAChargeIsDodgedTwoMovesAhead();
+		checkCoverBreaksACharge();
+		checkACorneredTeacherStepsOut();
+		checkGooIsNotDanced();
 		checkGooIsLuredOffWater();
 		checkTheTeacherRestsBeforeABoss();
 
@@ -181,23 +188,153 @@ public class TacticsCheck {
 	}
 
 	private static void checkAChargeIsDodged(){
-		Goo goo = gooBesideHero( 1 );
-		if (goo == null) return;
-		try {
-			java.lang.reflect.Field pumped = Goo.class.getDeclaredField( "pumpedUp" );
-			pumped.setAccessible( true );
-			pumped.setInt( goo, 1 );
-		} catch (ReflectiveOperationException e){
-			GateReport.fail( "pumpedUp could not be set: " + e );
+		int hero = arena();
+		if (hero < 0) return;
+		Goo goo = gooInArena( hero - Dungeon.level.width(), 1 );
+		DescentBot bot = new DescentBot();
+		int[] secondary = new int[ 1 ];
+		Action first = bot.act( env, secondary );
+		if (Dungeon.level.distance( goo.pos, target( first )) != 2){
+			GateReport.fail( "Goo began charging a triple-damage hit in open ground and the teacher chose " + first + " instead of backing off" );
 			return;
 		}
+		env.step( first, secondary[ 0 ] );
+		Action second = bot.act( env, secondary );
+		if (goo.pumpedUp() == 0 || inChargeReach( goo.pos, target( second ))){
+			GateReport.fail( "one move before the charge lands in open ground the teacher chose " + second + " (charge " + goo.pumpedUp()
+					+ "), which stays in Goo's reach" );
+		}
+	}
+
+	private static final int CHARGE_LINE = Ballistica.STOP_TARGET | Ballistica.STOP_SOLID | Ballistica.IGNORE_SOFT_SOLID;
+
+	private static boolean inChargeReach( int goo, int cell ){
+		return Dungeon.level.distance( goo, cell ) <= 2 && new Ballistica( goo, cell, CHARGE_LINE ).collisionPos == cell
+				&& new Ballistica( cell, goo, CHARGE_LINE ).collisionPos == goo;
+	}
+
+	private static int target( Action action ){
+		return action.directional() ? Dungeon.hero.pos + action.dx + action.dy * Dungeon.level.width() : Dungeon.hero.pos;
+	}
+
+	private static int arena(){
+		env.reset( SEEDS[ 0 ], HeroClass.WARRIOR );
+		Level level = Dungeon.level;
+		int width = level.width();
+		Dungeon.hero.belongings.backpack.items.removeIf( i -> i instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.MissileWeapon );
+		for (Mob mob : new java.util.ArrayList<>( level.mobs )){
+			Actor.remove( mob );
+			level.mobs.remove( mob );
+		}
+		for (int c = 0; c < level.length(); c++){
+			boolean clear = true;
+			for (int dy = -3; dy <= 3 && clear; dy++){
+				for (int dx = -3; dx <= 3 && clear; dx++){
+					int n = c + dx + dy * width;
+					clear = n >= 0 && n < level.length() && level.insideMap( n ) && n % width == c % width + dx && level.heaps.get( n ) == null
+							&& level.getTransition( n ) == null && level.traps.get( n ) == null && level.plants.get( n ) == null;
+				}
+			}
+			if (!clear) continue;
+			for (int dy = -3; dy <= 3; dy++) for (int dx = -3; dx <= 3; dx++) Level.set( c + dx + dy * width, Terrain.EMPTY );
+			java.util.Arrays.fill( level.visited, true );
+			Dungeon.hero.HP = Dungeon.hero.HT = 1000;
+			Dungeon.hero.pos = c;
+			return c;
+		}
+		GateReport.fail( "no 7x7 block free of heaps, traps and stairs on floor 1 of " + SEEDS[ 0 ] + ", so no arena could be carved" );
+		return -1;
+	}
+
+	private static Goo gooInArena( int cell, int pumped ){
+		Goo goo = new Goo();
+		goo.pos = cell;
+		goo.state = goo.HUNTING;
+		GameScene.add( goo, 1.5f );
+		Dungeon.level.occupyCell( goo );
+		try {
+			java.lang.reflect.Field field = Goo.class.getDeclaredField( "pumpedUp" );
+			field.setAccessible( true );
+			field.setInt( goo, pumped );
+		} catch (ReflectiveOperationException e){
+			GateReport.fail( "pumpedUp could not be set: " + e );
+		}
+		Dungeon.observe();
 		env.step( Action.WAIT, 0 );
-		if (goo.pumpedUp() == 0) return;
-		int before = Dungeon.level.distance( goo.pos, Dungeon.hero.pos );
-		Action action = new DescentBot().act( env, new int[ 1 ] );
-		int target = Dungeon.hero.pos + action.dx + action.dy * Dungeon.level.width();
-		if (!action.directional() || target == goo.pos || Dungeon.level.distance( goo.pos, target ) <= before){
-			GateReport.fail( "Goo is charging a triple-damage hit and the teacher chose " + action + " at distance " + before );
+		Travel.invalidate();
+		return goo;
+	}
+
+	private static void checkAChargeIsDodgedTwoMovesAhead(){
+		int hero = arena();
+		if (hero < 0) return;
+		int width = Dungeon.level.width(), wet = hero + width + 1;
+		for (int wall : new int[]{ hero + width, hero + 2 * width - 2, hero + 2 * width - 1, hero + 2 * width }) Level.set( wall, Terrain.WALL );
+		Level.set( wet, Terrain.WATER );
+		Goo goo = gooInArena( hero - width, 1 );
+		DescentBot bot = new DescentBot();
+		int[] secondary = new int[ 1 ];
+		Action first = bot.act( env, secondary );
+		if (target( first ) != wet){
+			GateReport.fail( "Goo began its charge with the hero's back to a wall; the only way out of its reach in two moves is through the"
+					+ " water at " + wet + " and the teacher chose " + first + " toward " + target( first ) + ", a dead end" );
+			return;
+		}
+		env.step( first, secondary[ 0 ] );
+		Action second = bot.act( env, secondary );
+		if (goo.pumpedUp() > 0 && inChargeReach( goo.pos, target( second ))){
+			GateReport.fail( "one move before the charge lands the teacher chose " + second + ", which stays in Goo's reach" );
+		}
+	}
+
+	private static void checkCoverBreaksACharge(){
+		int hero = arena();
+		if (hero < 0) return;
+		int width = Dungeon.level.width();
+		Level.set( hero - 1, Terrain.WALL );
+		Goo goo = gooInArena( hero - width - 1, 2 );
+		Action step = new DescentBot().act( env, new int[ 1 ] );
+		if (!step.directional() || inChargeReach( goo.pos, target( step ))){
+			GateReport.fail( "one move before the charge lands, with a wall to step behind, the teacher chose " + step
+					+ " toward " + target( step ) + " and stayed in Goo's line" );
+		}
+	}
+
+	private static void checkACorneredTeacherStepsOut(){
+		int hero = arena();
+		if (hero < 0) return;
+		int width = Dungeon.level.width();
+		Goo goo = gooInArena( hero - width + 1, 0 );
+		Action open = new DescentBot().act( env, new int[ 1 ] );
+		if (target( open ) != goo.pos){
+			GateReport.fail( "in the open beside a Goo that is not charging the teacher chose " + open + " instead of hitting it" );
+			return;
+		}
+		for (int dy = -3; dy <= 3; dy++){
+			for (int dx = -3; dx <= 3; dx++) if (dx < 0 || dy > 0) Level.set( hero + dx + dy * width, Terrain.WALL );
+		}
+		Dungeon.observe();
+		Travel.invalidate();
+		Action cornered = new DescentBot().act( env, new int[ 1 ] );
+		if (!cornered.directional() || target( cornered ) == goo.pos){
+			GateReport.fail( "in a corner beside Goo, with no cell to dodge its next charge from, the teacher chose " + cornered
+					+ " instead of stepping to open ground" );
+		}
+	}
+
+	private static void checkGooIsNotDanced(){
+		int[] door = stage( HeroClass.WARRIOR );
+		if (door == null) return;
+		Goo goo = new Goo();
+		placeHunting( goo, door[ 2 ] );
+		DescentBot bot = new DescentBot();
+		int[] secondary = new int[ 1 ];
+		for (int i = 0; i < 6 && env.running() && !Dungeon.level.adjacent( goo.pos, Dungeon.hero.pos ); i++){
+			env.step( bot.act( env, secondary ), secondary[ 0 ] );
+			if (Dungeon.hero.pos == door[ 0 ] || Dungeon.hero.pos == door[ 3 ]){
+				GateReport.fail( "the teacher went through the door at " + door[ 0 ] + " to wait for Goo: a doorway leaves no room to dodge its charge" );
+				return;
+			}
 		}
 	}
 
