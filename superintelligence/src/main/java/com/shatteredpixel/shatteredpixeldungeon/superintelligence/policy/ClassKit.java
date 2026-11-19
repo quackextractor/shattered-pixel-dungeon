@@ -7,6 +7,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.GuidingLight;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
@@ -37,6 +38,14 @@ final class ClassKit {
 			if (mob.isAlive() && Dungeon.level.adjacent( mob.pos, hero.pos ) && !Tactics.leftAlone( mob )) return mob;
 		}
 		return null;
+	}
+
+	static boolean cloakReady( Hero hero ){
+		CloakOfShadows cloak = hero.belongings.getItem( CloakOfShadows.class );
+		if (cloak == null || !cloak.isEquipped( hero ) || hero.invisible > 0
+				|| hero.buff( CloakOfShadows.cloakStealth.class ) != null) return false;
+		String status = cloak.status();
+		return status != null && status.contains( "/" ) && Integer.parseInt( status.split( "/" )[ 0 ] ) > 0;
 	}
 
 	static boolean lunges( Item item, Hero hero, Mob target ){

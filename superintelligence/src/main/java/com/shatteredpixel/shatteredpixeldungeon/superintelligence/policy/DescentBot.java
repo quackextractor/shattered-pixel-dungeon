@@ -9,6 +9,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.Waterskin;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Blandfruit;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
@@ -163,6 +164,7 @@ public final class DescentBot {
 		if (rangedSlot( env ) >= 0 && legal( mask, Action.USE )) return Action.USE;
 		tacticStep = Tactics.charge( mask );
 		if (tacticStep != null) return tacticStep;
+		if (approaching() && ClassKit.cloakReady( hero ) && legal( mask, Action.USE )) return Action.USE;
 		if (approaching() && waited < 2 && legal( mask, Action.WAIT )){
 			waited++;
 			return Action.WAIT;
@@ -330,6 +332,7 @@ public final class DescentBot {
 	private int useSlot( SPDEnv env ){
 		int pick = dying() ? healSlot( env ) : -1;
 		if (pick < 0) pick = rangedSlot( env );
+		if (pick < 0 && approaching() && ClassKit.cloakReady( Dungeon.hero )) pick = slotOf( env, CloakOfShadows.class );
 		if (pick < 0) pick = improveSlot( env );
 		if (pick < 0) pick = foodSlot( env );
 		return pick;
@@ -454,6 +457,12 @@ public final class DescentBot {
 			}
 		}
 		return first;
+	}
+
+	private static int slotOf( SPDEnv env, Class< ? extends Item > type ){
+		float[] mask = env.slotMask();
+		for (int i = 0; i < mask.length; i++) if (mask[ i ] > 0.5f && type.isInstance( env.mapper().slot( i ))) return i;
+		return -1;
 	}
 
 	private static int foodSlot( SPDEnv env ){

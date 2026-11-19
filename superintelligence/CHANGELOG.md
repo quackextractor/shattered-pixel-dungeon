@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - `viewcheck` no longer fails its continue-on-divergence diagnostic when the "on" child freezes after it has already played past the divergence. Two full runs on 2026-11-19 failed with that child silent after step 42 of 44 (heartbeat stopped at frame 480 of 646), so the comparison read `on=null`; it did not recur in two more full runs or 13 isolated ones. A stalled child now counts the step it reached, which is the evidence the check needs (42 against 10), and every stalled child is dumped (`jstack` plus its output) to `out/evidence/viewcheck-stalls/` before it is killed. The per-child stall line is `[WARN]`; the verdict stays with the caller. New diagnostic: a child stalled after step 42 counts as 42 (red with the count removed).
 
+### Added
+- The Rogue cloaks before a foe arrives. With a hunting foe two cells off the teacher used to wait one turn; with the Cloak of Shadows equipped and charged it now spends that turn cloaking, so the first blow is a sneak attack (always hits, and the dagger rolls 75%-to-max). One activation costs one charge; the blow ends it. EVAL-0..1499 5.681 -> 5.708, Rogue 4.89 -> 5.06 (dead on floors 1-4 42% -> 40%). `teachercheck` 36 (red without the rule: `WAIT`, hero visible).
+
 ### Changed
 - On a boss floor the teacher rests to full health whenever it is calm, not only below 90% (60% without food). Lost Goo fights started at 36 of 43 HP against 43 of 45 in won ones (`p12-teacher`). EVAL-0..1499 5.647 -> 5.681, floor 6+ 822 -> 835. Also measured on Goo and dropped: a higher cap on stepping out of a corner (8 -> 20 or 60 changed nothing; the cap never binds) and stepping to a neighbour from which a dodge exists (5.702 against 5.730 on EVAL-0..499). Charged Goo hits are 14.6 damage a lost fight against 4.4 a won one; 30 of 508 charged turns had no cell out of reach. `teachercheck` 35 (red without the rule: `TRAVEL_ITEM`).
 

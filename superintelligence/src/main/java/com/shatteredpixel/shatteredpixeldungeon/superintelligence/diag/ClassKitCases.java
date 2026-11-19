@@ -4,6 +4,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
@@ -20,7 +21,7 @@ import java.util.function.Consumer;
 
 final class ClassKitCases {
 
-	static final int CHECKS = 3;
+	static final int CHECKS = 4;
 
 	private ClassKitCases(){}
 
@@ -28,6 +29,28 @@ final class ClassKitCases {
 		checkAClericCastsGuidingLight( fail );
 		checkADuelistLunges( fail );
 		checkAMageZapsTheFoeBesideHer( fail );
+		checkARogueCloaksBeforeTheFoeArrives( fail );
+	}
+
+	private static void checkARogueCloaksBeforeTheFoeArrives( Consumer< String > fail ){
+		SPDEnv env = TeacherConductCases.fresh( HeroClass.ROGUE );
+		Dungeon.hero.belongings.backpack.items.removeIf( i -> i instanceof MissileWeapon );
+		int cell = TeacherConductCases.cellInLine( 2, 2 );
+		if (Dungeon.hero.belongings.getItem( CloakOfShadows.class ) == null || cell < 0){
+			fail.accept( "a fresh Rogue with open cell " + cell + " and cloak " + Dungeon.hero.belongings.getItem( CloakOfShadows.class )
+					+ ": the cloak could not be tested" );
+			return;
+		}
+		Mob rat = TeacherConductCases.place( new Rat(), cell, true );
+		Buff.affect( rat, Paralysis.class, 3f );
+		env.step( Action.WAIT, 0 );
+		DescentBot bot = new DescentBot();
+		int label = bot.label( env, Policy.HEAD_ACTION );
+		int[] secondary = new int[ 1 ];
+		for (int i = 0; i < 3 && env.running() && Dungeon.hero.invisible == 0; i++) env.step( bot.act( env, secondary ), secondary[ 0 ] );
+		if (label != Action.ITEM.index || Dungeon.hero.invisible == 0) fail.accept( "a Rogue with a charged cloak and a hunting rat two cells off:"
+				+ " the teacher labels " + ( label < 0 ? "nothing" : Action.values()[ label ].name() ) + " and the hero is "
+				+ ( Dungeon.hero.invisible == 0 ? "visible" : "invisible" ) + ". Cloaking for the sneak attack took the Rogue from 4.86 to 5.14 on EVAL-0..499" );
 	}
 
 	private static void checkAMageZapsTheFoeBesideHer( Consumer< String > fail ){
