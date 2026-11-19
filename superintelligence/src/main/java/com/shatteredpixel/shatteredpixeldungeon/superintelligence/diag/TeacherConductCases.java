@@ -2,6 +2,8 @@ package com.shatteredpixel.shatteredpixeldungeon.superintelligence.diag;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.ToxicGas;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GnollExile;
@@ -19,12 +21,13 @@ import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.EnvConfig;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.SPDEnv;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.headless.HeadlessGame;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.policy.DescentBot;
+import com.shatteredpixel.shatteredpixeldungeon.superintelligence.rl.Policy;
 
 import java.util.function.Consumer;
 
 final class TeacherConductCases {
 
-	static final int CHECKS = 7;
+	static final int CHECKS = 8;
 
 	private static final String SEED = "TEACHER-A";
 
@@ -41,6 +44,19 @@ final class TeacherConductCases {
 		checkABetterWeaponIsEquipped();
 		checkAnUnknownPotionIsDrunkOnlyInWater( true );
 		checkAnUnknownPotionIsDrunkOnlyInWater( false );
+		checkTheWayOutOfGasIsTheTactic();
+	}
+
+	private static void checkTheWayOutOfGasIsTheTactic(){
+		SPDEnv env = fresh( HeroClass.WARRIOR );
+		GameScene.add( Blob.seed( Dungeon.hero.pos, 200, ToxicGas.class ));
+		env.step( Action.WAIT, 0 );
+		DescentBot bot = new DescentBot();
+		int label = bot.label( env, Policy.HEAD_ACTION );
+		Action step = bot.primitive( Action.TACTIC );
+		if (label != Action.TACTIC.index || step == null || !step.directional()) fail.accept( "standing in toxic gas with no foe in view the"
+				+ " teacher labels " + ( label < 0 ? "nothing" : Action.values()[ label ].name() ) + " and TACTIC resolves to " + step
+				+ ": the step out of the gas must be the tactic, because the policy sees no gas to pick a direction by" );
 	}
 
 	private static void checkABetterWeaponIsEquipped(){
