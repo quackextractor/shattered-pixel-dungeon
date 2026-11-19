@@ -2,6 +2,7 @@ package com.shatteredpixel.shatteredpixeldungeon.superintelligence.policy;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Burning;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
@@ -144,6 +145,10 @@ public final class DescentBot {
 		boolean hurt = lastHp >= 0 && hero.HP < lastHp;
 		lastHp = hero.HP;
 		if (dying() && !hero.getVisibleEnemies().isEmpty() && healSlot( env ) >= 0 && legal( mask, Action.USE )) return Action.USE;
+		if (hero.buff( Burning.class ) != null && !Dungeon.level.water[ hero.pos ]){
+			tacticStep = toWater( mask );
+			if (tacticStep != null) return tacticStep;
+		}
 		Action tactic = tactics.act( mask, rangedSlot( env ) >= 0 && legal( mask, Action.USE ) );
 		tacticStep = tactic;
 		if (tactic != null) return tactic;
@@ -273,6 +278,23 @@ public final class DescentBot {
 	private static boolean holdsUnknownPotion(){
 		for (Item item : Dungeon.hero.belongings.backpack.items) if (unknownPotion( item )) return true;
 		return false;
+	}
+
+	private static final int DOUSE_REACH = 8;
+
+	private static Action toWater( float[] mask ){
+		Level level = Dungeon.level;
+		int hero = Dungeon.hero.pos;
+		boolean[] walk = new boolean[ level.length() ];
+		for (int c = 0; c < walk.length; c++) walk[ c ] = level.passable[ c ] && Travel.known( level, c );
+		for (Mob mob : level.mobs) walk[ mob.pos ] = false;
+		PathFinder.buildDistanceMap( hero, walk, DOUSE_REACH );
+		int best = -1;
+		for (int c = 0; c < walk.length; c++){
+			if (!level.water[ c ] || PathFinder.distance[ c ] > DOUSE_REACH) continue;
+			if (best < 0 || PathFinder.distance[ c ] < PathFinder.distance[ best ]) best = c;
+		}
+		return best < 0 ? null : toward( mask, hero, PathFinder.getStep( hero, best, walk ) );
 	}
 
 	private static boolean foeBeside(){

@@ -4,6 +4,8 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.ToxicGas;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Burning;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GnollExile;
@@ -47,7 +49,7 @@ import java.util.function.Consumer;
 
 final class TeacherConductCases {
 
-	static final int CHECKS = 15;
+	static final int CHECKS = 16;
 
 	private static final String SEED = "TEACHER-A";
 
@@ -72,6 +74,27 @@ final class TeacherConductCases {
 		checkAKnownIdentifyScrollGoesToAnUnknownPotion();
 		checkTheGambleNeedsAFoeBeside();
 		checkTheTeacherBuysFoodAndHealingFirst();
+		checkABurningHeroGoesToWater();
+	}
+
+	private static void checkABurningHeroGoesToWater(){
+		SPDEnv env = fresh( HeroClass.WARRIOR );
+		Hero hero = Dungeon.hero;
+		int pool = cellInLine( 3, 3 );
+		if (pool < 0){
+			fail.accept( "no open cell three away from the hero, so no water could be placed for a burning hero" );
+			return;
+		}
+		Level.set( pool, Terrain.WATER );
+		Buff.affect( hero, Burning.class ).reignite( hero );
+		env.step( Action.WAIT, 0 );
+		DescentBot bot = new DescentBot();
+		int label = bot.label( env, Policy.HEAD_ACTION );
+		int[] secondary = new int[ 1 ];
+		for (int i = 0; i < 4 && env.running() && !Dungeon.level.water[ hero.pos ]; i++) env.step( bot.act( env, secondary ), secondary[ 0 ] );
+		if (label != Action.TACTIC.index || !Dungeon.level.water[ hero.pos ]) fail.accept( "burning, with water three cells off, the teacher labelled "
+				+ ( label < 0 ? "nothing" : Action.values()[ label ].name() ) + " and after 4 steps stands " + Dungeon.level.distance( hero.pos, pool )
+				+ " from the water: 38 of 40 burning deaths died with the fire still on them" );
 	}
 
 	private static int held( Class< ? extends Item > type ){

@@ -103,6 +103,8 @@ Floor 1 is solved: `teach-demo-31` reaches depth>=2 in ~90% of episodes, mean de
   foe beside it. EVAL-0..1499: teacher 4.455 -> 4.621, floor 6+ 546.
   - Policy: `train-1119b` (30 more minutes at 91846e739) reads 4.217 against 4.192 for the same weights before the run; the
     teacher then read 4.455. Training adds little now; the policy follows the teacher through `TACTIC`, `HUNT`, `ITEM` and travel.
+  - Burning: 38 of 40 burning deaths died with the fire on; the teacher now walks to water within 8 cells (`TACTIC`).
+    EVAL-0..1499: teacher 4.621 -> 4.802, floor 6+ 594; policy `train-1119b` with no retraining 4.426, floor 6+ 500.
   - Seen and open: on floor 9 a hero hit a necromancer's skeleton for 400 steps while the necromancer healed it; 15-20 runs in
     1500 end STALLED on floor 5 alternating `TRAVEL_STAIRS` and `TRAVEL_EXPLORE`; runs that rest out a floor's 1500 turns end
     as TURN_LIMIT (8 -> 15 in 1500 once food is bought).
