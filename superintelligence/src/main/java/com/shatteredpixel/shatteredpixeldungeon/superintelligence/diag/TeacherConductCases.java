@@ -52,13 +52,14 @@ import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.EnvConfig;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.SPDEnv;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.headless.HeadlessGame;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.policy.DescentBot;
+import com.shatteredpixel.shatteredpixeldungeon.superintelligence.rl.EpisodeCollector;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.rl.Policy;
 
 import java.util.function.Consumer;
 
 final class TeacherConductCases {
 
-	static final int CHECKS = 22;
+	static final int CHECKS = 23;
 
 	private static final String SEED = "TEACHER-A";
 
@@ -90,6 +91,17 @@ final class TeacherConductCases {
 		checkALockedRoomIsOpenedAndItsStatueLeftAlone();
 		checkARangedFoeIsCharged();
 		checkTalentPointsAreSpent();
+		checkTheTeacherPicksTheTalentItOpened();
+	}
+
+	private static void checkTheTeacherPicksTheTalentItOpened(){
+		boolean talent = EpisodeCollector.teacherPicksNext( Action.TACTIC, Action.TALENT );
+		boolean item = EpisodeCollector.teacherPicksNext( Action.ITEM, Action.USE );
+		boolean blow = EpisodeCollector.teacherPicksNext( Action.TACTIC, Action.MOVE_N );
+		boolean own = EpisodeCollector.teacherPicksNext( Action.TALENT, Action.TALENT );
+		if (!talent || !item || blow || own) fail.accept( "after a macro the teacher must pick the slot only when it opened an item or the"
+				+ " talent menu: TACTIC->TALENT " + talent + ", ITEM->USE " + item + ", TACTIC->MOVE_N " + blow + ", the policy's own TALENT " + own
+				+ ". With its own talent picks the policy read 5.065 against 5.188 on EVAL-0..1499" );
 	}
 
 	private static void checkTalentPointsAreSpent(){

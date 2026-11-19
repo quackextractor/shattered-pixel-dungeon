@@ -114,6 +114,10 @@ public class EpisodeCollector {
 
 	private static final int ITEM_FOLLOW_STEPS = 3;
 
+	public static boolean teacherPicksNext( Action chosen, Action primitive ){
+		return chosen == Action.ITEM || (chosen == Action.TACTIC && primitive == Action.TALENT);
+	}
+
 	private int followingItem;
 
 	private float temperature = 1f;
@@ -243,9 +247,10 @@ public class EpisodeCollector {
 		if (liveHead != Policy.HEAD_ACTION){
 			actionIndex = subModeAction( env, liveHead == Policy.HEAD_TARGET ? targetIndex : slotIndex ).index;
 		}
-		Action action = Action.fromIndex( actionIndex );
-		followingItem = action == Action.ITEM ? ITEM_FOLLOW_STEPS : liveHead == Policy.HEAD_ACTION ? 0 : Math.max( 0, followingItem - 1 );
-		if (action.kind == Action.Kind.MACRO) action = teacher.primitive( action );
+		Action chosenAction = Action.fromIndex( actionIndex );
+		Action action = chosenAction.kind == Action.Kind.MACRO ? teacher.primitive( chosenAction ) : chosenAction;
+		followingItem = teacherPicksNext( chosenAction, action ) ? ITEM_FOLLOW_STEPS
+				: liveHead == Policy.HEAD_ACTION ? 0 : Math.max( 0, followingItem - 1 );
 		int secondary = liveHead == Policy.HEAD_TARGET ? targetIndex : action == Action.INTERACT ? 0 : slotIndex;
 
 		EnvMode mode = env.mode();
