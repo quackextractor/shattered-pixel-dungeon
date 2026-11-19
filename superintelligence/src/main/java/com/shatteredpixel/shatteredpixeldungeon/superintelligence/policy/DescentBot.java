@@ -7,9 +7,6 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
-import com.shatteredpixel.shatteredpixeldungeon.items.keys.IronKey;
-import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
-import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.items.Waterskin;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Blandfruit;
@@ -100,7 +97,7 @@ public final class DescentBot {
 				secondary[ 0 ] = pick;
 				return Action.USE;
 			case TALENT:
-				secondary[ 0 ] = firstLegal( env.slotMask() );
+				secondary[ 0 ] = TalentChoice.pick( env );
 				return Action.MENU_SELECT;
 			case MENU:
 				return legal( mask, Action.MENU_SELECT ) ? Action.MENU_SELECT : Action.CANCEL;
@@ -149,7 +146,7 @@ public final class DescentBot {
 		lastHp = hero.HP;
 		if (dying() && !hero.getVisibleEnemies().isEmpty() && healSlot( env ) >= 0 && legal( mask, Action.USE )) return Action.USE;
 		if (hero.buff( Burning.class ) != null && !Dungeon.level.water[ hero.pos ]){
-			tacticStep = toWater( mask, DOUSE_REACH );
+			tacticStep = Tactics.toWater( mask );
 			if (tacticStep != null) return tacticStep;
 		}
 		Action tactic = tactics.act( mask, rangedSlot( env ) >= 0 && legal( mask, Action.USE ) );
@@ -174,38 +171,19 @@ public final class DescentBot {
 			return Action.USE;
 		}
 		if (hero.getVisibleEnemies().isEmpty() && improveSlot( env ) >= 0 && legal( mask, Action.USE )) return Action.USE;
+		if (hero.getVisibleEnemies().isEmpty() && legal( mask, Action.TALENT ) && !env.mapper().talentChoices().isEmpty()){
+			tacticStep = Action.TALENT;
+			return tacticStep;
+		}
 		boolean famished = hunger != null && hunger.hunger() >= Hunger.HUNGRY;
 		boolean calm = !hurt && !famished && hero.getVisibleEnemies().isEmpty() && legal( mask, Action.REST );
 		boolean fed = foodSlot( env ) >= 0;
 		tacticStep = shopping.step( mask );
-		if (tacticStep == null) tacticStep = unlock( mask );
+		if (tacticStep == null) tacticStep = Tactics.unlock( mask );
 		if (tacticStep != null) return tacticStep;
 		Action calmly = calmStep( mask, calm, fed );
 		huntStep = calmly != null ? calmly : hunt( mask );
 		return huntStep;
-	}
-
-	private static Action unlock( float[] mask ){
-		Level level = Dungeon.level;
-		int hero = Dungeon.hero.pos;
-		if (Notes.keyCount( new IronKey( Dungeon.depth )) <= 0) return null;
-		boolean[] walk = Travel.passThrough( level );
-		PathFinder.buildDistanceMap( hero, walk );
-		int[] steps = PathFinder.distance.clone();
-		int beside = -1, door = -1;
-		for (int c = 0; c < level.length(); c++){
-			if (level.map[ c ] != Terrain.LOCKED_DOOR || !Travel.known( level, c )) continue;
-			for (int d : PathFinder.NEIGHBOURS4){
-				int n = c + d;
-				if (n < 0 || n >= steps.length || steps[ n ] == Integer.MAX_VALUE) continue;
-				if (beside < 0 || steps[ n ] < steps[ beside ]){
-					beside = n;
-					door = c;
-				}
-			}
-		}
-		if (beside < 0) return null;
-		return toward( mask, hero, beside == hero ? door : PathFinder.getStep( hero, beside, walk ) );
 	}
 
 	private static Action calmStep( float[] mask, boolean calm, boolean fed ){
@@ -313,23 +291,6 @@ public final class DescentBot {
 	private static boolean holdsUnknownPotion(){
 		for (Item item : Dungeon.hero.belongings.backpack.items) if (unknownPotion( item )) return true;
 		return false;
-	}
-
-	private static final int DOUSE_REACH = 8;
-
-	private static Action toWater( float[] mask, int reach ){
-		Level level = Dungeon.level;
-		int hero = Dungeon.hero.pos;
-		boolean[] walk = new boolean[ level.length() ];
-		for (int c = 0; c < walk.length; c++) walk[ c ] = level.passable[ c ] && Travel.known( level, c );
-		for (Mob mob : level.mobs) walk[ mob.pos ] = false;
-		PathFinder.buildDistanceMap( hero, walk, reach );
-		int best = -1;
-		for (int c = 0; c < walk.length; c++){
-			if (!level.water[ c ] || PathFinder.distance[ c ] > reach) continue;
-			if (best < 0 || PathFinder.distance[ c ] < PathFinder.distance[ best ]) best = c;
-		}
-		return best < 0 ? null : toward( mask, hero, PathFinder.getStep( hero, best, walk ) );
 	}
 
 	private static boolean foeBeside(){
@@ -491,11 +452,6 @@ public final class DescentBot {
 			if (mask[ i ] > 0.5f && item instanceof Food && !(item instanceof Blandfruit && ((Blandfruit) item).potionAttrib == null)) return i;
 		}
 		return -1;
-	}
-
-	private static int firstLegal( float[] mask ){
-		for (int i = 0; i < mask.length; i++) if (mask[ i ] > 0.5f) return i;
-		return 0;
 	}
 
 	private static boolean legal( float[] mask, Action action ){

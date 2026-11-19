@@ -15,6 +15,8 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Shaman;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Spinner;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Swarm;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Warlock;
+import com.shatteredpixel.shatteredpixeldungeon.items.keys.IronKey;
+import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
@@ -37,6 +39,7 @@ public final class Tactics {
 	private static final int CHARGE_LINE = Ballistica.STOP_TARGET | Ballistica.STOP_SOLID | Ballistica.IGNORE_SOFT_SOLID;
 	private static final int LURE_STEPS = 12;
 	private static final int UNCORNER_STEPS = 8;
+	private static final int DOUSE_REACH = 8;
 
 	private Level danceLevel;
 	private final BitSet usedDoors = new BitSet();
@@ -69,6 +72,44 @@ public final class Tactics {
 			if (nearest == null || Dungeon.level.distance( hero.pos, mob.pos ) < Dungeon.level.distance( hero.pos, nearest.pos )) nearest = mob;
 		}
 		return nearest == null || hero.rooted ? null : stepTo( mask, nearest.pos );
+	}
+
+	static Action toWater( float[] mask ){
+		Level level = Dungeon.level;
+		int hero = Dungeon.hero.pos;
+		boolean[] walk = new boolean[ level.length() ];
+		for (int c = 0; c < walk.length; c++) walk[ c ] = level.passable[ c ] && Travel.known( level, c );
+		for (Mob mob : level.mobs) walk[ mob.pos ] = false;
+		PathFinder.buildDistanceMap( hero, walk, DOUSE_REACH );
+		int best = -1;
+		for (int c = 0; c < walk.length; c++){
+			if (!level.water[ c ] || PathFinder.distance[ c ] > DOUSE_REACH) continue;
+			if (best < 0 || PathFinder.distance[ c ] < PathFinder.distance[ best ]) best = c;
+		}
+		return best < 0 ? null : DescentBot.toward( mask, hero, PathFinder.getStep( hero, best, walk ) );
+	}
+
+	static Action unlock( float[] mask ){
+		Level level = Dungeon.level;
+		int hero = Dungeon.hero.pos;
+		if (Notes.keyCount( new IronKey( Dungeon.depth )) <= 0) return null;
+		boolean[] walk = Travel.passThrough( level );
+		PathFinder.buildDistanceMap( hero, walk );
+		int[] steps = PathFinder.distance.clone();
+		int beside = -1, door = -1;
+		for (int c = 0; c < level.length(); c++){
+			if (level.map[ c ] != Terrain.LOCKED_DOOR || !Travel.known( level, c )) continue;
+			for (int d : PathFinder.NEIGHBOURS4){
+				int n = c + d;
+				if (n < 0 || n >= steps.length || steps[ n ] == Integer.MAX_VALUE) continue;
+				if (beside < 0 || steps[ n ] < steps[ beside ]){
+					beside = n;
+					door = c;
+				}
+			}
+		}
+		if (beside < 0) return null;
+		return DescentBot.toward( mask, hero, beside == hero ? door : PathFinder.getStep( hero, beside, walk ) );
 	}
 
 	static boolean leftAlone( Mob mob ){

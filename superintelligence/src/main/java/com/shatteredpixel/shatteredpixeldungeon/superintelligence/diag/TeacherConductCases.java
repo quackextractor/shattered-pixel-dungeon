@@ -16,6 +16,7 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.special.StatueRoom;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.scenario.RoomForcing;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GnollExile;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Goo;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
@@ -57,7 +58,7 @@ import java.util.function.Consumer;
 
 final class TeacherConductCases {
 
-	static final int CHECKS = 21;
+	static final int CHECKS = 22;
 
 	private static final String SEED = "TEACHER-A";
 
@@ -88,6 +89,21 @@ final class TeacherConductCases {
 		checkACharmedHeroWaits();
 		checkALockedRoomIsOpenedAndItsStatueLeftAlone();
 		checkARangedFoeIsCharged();
+		checkTalentPointsAreSpent();
+	}
+
+	private static void checkTalentPointsAreSpent(){
+		SPDEnv env = fresh( HeroClass.WARRIOR );
+		Hero hero = Dungeon.hero;
+		hero.lvl = 3;
+		env.step( Action.WAIT, 0 );
+		DescentBot bot = new DescentBot();
+		int label = bot.label( env, Policy.HEAD_ACTION );
+		int[] secondary = new int[ 1 ];
+		for (int i = 0; i < 6 && env.running() && hero.pointsInTalent( Talent.IRON_WILL ) < 2; i++) env.step( bot.act( env, secondary ), secondary[ 0 ] );
+		if (label != Action.TACTIC.index || hero.pointsInTalent( Talent.IRON_WILL ) != 2) fail.accept( "a level-3 Warrior with two talent points"
+				+ " unspent: the teacher labels " + ( label < 0 ? "nothing" : Action.values()[ label ].name() ) + " and after 6 steps Iron Will holds "
+				+ hero.pointsInTalent( Talent.IRON_WILL ) + " of them: 88% of dead heroes had points unspent" );
 	}
 
 	private static void checkARangedFoeIsCharged(){

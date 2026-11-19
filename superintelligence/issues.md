@@ -115,6 +115,12 @@ Floor 1 is solved: `teach-demo-31` reaches depth>=2 in ~90% of episodes, mean de
     alone. EVAL-0..1499: teacher 5.123, floor 6+ 688; policy `train-1119c` 4.995, floor 6+ 643.
   - Teacher deaths at ab23d0817 (EVAL-0..499, 5.024): Goo 72, DM100 61, Skeleton 41, Swarm 36, Gnoll 34, Wraith 34, Crab 30,
     Guard 25, Hunger 24, NecroSkeleton 22, Snake 18, Mimic 12.
+  - By class at ab23d0817 (500 runs): Mage 3.95 mean depth with 64% dead on floors 1-4, Cleric 4.66 (49%), Rogue 4.69,
+    Duelist 4.95, Huntress 5.95, Warrior 5.94 (23%). No class used its talents; they are spent since 2026-11-19, defensive
+    talent first: teacher 5.161 -> 5.325 on EVAL-0..1499, floor 6+ 750. Still unused: the Rogue's cloak, the Cleric's tome,
+    the Duelist's weapon ability.
+  - `train-1119d` (30 minutes at 51ce3d3cd, a soak of every new rule): no exception, 41K turns/s as before, 6 of 6 of its
+    longest recordings (`travel_rules=4`) verify; the policy reads 5.041 on EVAL-0..1499, 5.065 with talents.
   - Seen and open: on floor 9 a hero hit a necromancer's skeleton for 400 steps while the necromancer healed it; 15-20 runs in
     1500 end STALLED on floor 5 alternating `TRAVEL_STAIRS` and `TRAVEL_EXPLORE`; runs that rest out a floor's 1500 turns end
     as TURN_LIMIT (8 -> 15 in 1500 once food is bought).
