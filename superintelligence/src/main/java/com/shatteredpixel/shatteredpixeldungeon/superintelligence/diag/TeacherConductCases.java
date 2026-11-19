@@ -5,10 +5,12 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.ToxicGas;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Paralysis;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Burning;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Charm;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Crab;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM100;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Tengu;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Statue;
 import com.shatteredpixel.shatteredpixeldungeon.items.keys.IronKey;
 import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
@@ -59,7 +61,7 @@ import java.util.function.Consumer;
 
 final class TeacherConductCases {
 
-	static final int CHECKS = 24;
+	static final int CHECKS = 25;
 
 	private static final String SEED = "TEACHER-A";
 
@@ -89,7 +91,8 @@ final class TeacherConductCases {
 		checkAnAttackIsTheTactic();
 		checkACharmedHeroWaits();
 		checkALockedRoomIsOpenedAndItsStatueLeftAlone();
-		checkARangedFoeIsCharged();
+		checkARangedFoeIsCharged( new DM100() );
+		checkARangedFoeIsCharged( new Tengu() );
 		checkTalentPointsAreSpent();
 		checkTheTeacherPicksTheTalentItOpened();
 		checkABossFloorIsExploredAtFullHealth();
@@ -131,15 +134,16 @@ final class TeacherConductCases {
 				+ hero.pointsInTalent( Talent.IRON_WILL ) + " of them: 88% of dead heroes had points unspent" );
 	}
 
-	private static void checkARangedFoeIsCharged(){
+	private static void checkARangedFoeIsCharged( Mob foe ){
 		SPDEnv env = fresh( HeroClass.WARRIOR );
 		Dungeon.hero.belongings.backpack.items.removeIf( i -> i instanceof MissileWeapon );
 		int cell = cellInLine( 3, 3 );
 		if (cell < 0){
-			fail.accept( "no open cell three away in the line of fire, so no DM-100 could be placed" );
+			fail.accept( "no open cell three away in the line of fire, so no " + foe.getClass().getSimpleName() + " could be placed" );
 			return;
 		}
-		Mob dm = place( new DM100(), cell, true );
+		Mob dm = place( foe, cell, true );
+		if (foe instanceof Tengu) Buff.affect( foe, Paralysis.class, 5f );
 		env.step( Action.WAIT, 0 );
 		int before = Dungeon.level.distance( Dungeon.hero.pos, dm.pos );
 		DescentBot bot = new DescentBot();
@@ -147,9 +151,9 @@ final class TeacherConductCases {
 		Action step = bot.primitive( Action.TACTIC );
 		int after = step != null && step.directional()
 				? Dungeon.level.distance( Dungeon.hero.pos + step.dx + step.dy * Dungeon.level.width(), dm.pos ) : before;
-		if (before > 1 && ( label != Action.TACTIC.index || after >= before )) fail.accept( "with a DM-100 zapping from " + before + " cells and"
-				+ " nothing to shoot back with the teacher labels " + ( label < 0 ? "nothing" : Action.values()[ label ].name() )
-				+ ": it waited for a foe that never closes, 61 of 500 deaths" );
+		if (before > 1 && ( label != Action.TACTIC.index || after >= before )) fail.accept( "with a " + foe.getClass().getSimpleName() + " shooting from "
+				+ before + " cells and nothing to shoot back with the teacher labels " + ( label < 0 ? "nothing" : Action.values()[ label ].name() )
+				+ ": it waited for a foe that never closes (DM-100: 61 of 500 deaths; Tengu hits at accuracy 20 from range, 10 beside)" );
 	}
 
 	private static void checkAnAttackIsTheTactic(){

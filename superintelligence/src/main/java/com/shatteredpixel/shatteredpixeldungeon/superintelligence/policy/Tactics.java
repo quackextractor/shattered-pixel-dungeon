@@ -7,6 +7,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM100;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Eye;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GnollTrickster;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Goo;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Tengu;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Necromancer;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Piranha;
@@ -61,7 +62,8 @@ public final class Tactics {
 
 	private static boolean ranged( Mob mob ){
 		return mob instanceof Shaman || mob instanceof GnollTrickster || mob instanceof DM100 || mob instanceof Eye
-				|| mob instanceof Warlock || mob instanceof Scorpio || mob instanceof Necromancer;
+				|| mob instanceof Warlock || mob instanceof Scorpio || mob instanceof Necromancer
+				|| mob instanceof Tengu;
 	}
 
 	static Action charge( float[] mask ){

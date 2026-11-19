@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - `viewcheck` no longer fails its continue-on-divergence diagnostic when the "on" child freezes after it has already played past the divergence. Two full runs on 2026-11-19 failed with that child silent after step 42 of 44 (heartbeat stopped at frame 480 of 646), so the comparison read `on=null`; it did not recur in two more full runs or 13 isolated ones. A stalled child now counts the step it reached, which is the evidence the check needs (42 against 10), and every stalled child is dumped (`jstack` plus its output) to `out/evidence/viewcheck-stalls/` before it is killed. The per-child stall line is `[WARN]`; the verdict stays with the caller. New diagnostic: a child stalled after step 42 counts as 42 (red with the count removed).
 
+### Changed
+- The teacher closes on Tengu. He hits at accuracy 20 from range and 10 beside the hero, and the teacher waited two cells off while he threw (`p12-teacher` e11) or traded bow shots with him. Tengu joins the foes `Tactics.charge` walks up to. EVAL-0..1499: 21 runs reach floor 10 either way, 9 pass Tengu against 5; depth 5.708 -> 5.711. Also measured and dropped: not shooting at him at all (4 pass). `teachercheck` 37 (red without him in the list: `HUNT`).
+
 ### Added
 - The Rogue cloaks before a foe arrives. With a hunting foe two cells off the teacher used to wait one turn; with the Cloak of Shadows equipped and charged it now spends that turn cloaking, so the first blow is a sneak attack (always hits, and the dagger rolls 75%-to-max). One activation costs one charge; the blow ends it. EVAL-0..1499 5.681 -> 5.708, Rogue 4.89 -> 5.06 (dead on floors 1-4 42% -> 40%). `teachercheck` 36 (red without the rule: `WAIT`, hero visible).
 
