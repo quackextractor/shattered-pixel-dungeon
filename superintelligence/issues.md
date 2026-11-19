@@ -91,6 +91,11 @@ Floor 1 is solved: `teach-demo-31` reaches depth>=2 in ~90% of episodes, mean de
     6+ 307 -> 423 (Goo passed 64% of the time); policy `train-1119` with no retraining 3.913 -> 4.072, floor 6+ 273 -> 397.
   - Measured and left out: healing at half health everywhere (3.994 against 4.138), unknown potions on dry ground (4.124),
     an upgrade for any spare armour of a higher tier (4.148; the one-upgrade-short rule is 4.172).
+- 2026-11-19, piranhas again. After the Goo rules the teacher's deaths on EVAL-0..499 read Goo 69, Skeleton 47, Piranha 41,
+  Burning 41, Gnoll 40, Swarm 39, Crab 35, DM100 27, Wraith 22, Snake 20 (`out/evidence/probe-1119/risk-teacher-abb66bb2b.txt`).
+  The piranha deaths were loot fetched from the shore, a hero inside a hazard pathing across it, and melee against the fish.
+  Travel rules 2 close the shore and send a hero inside a hazard out by the shortest way; the teacher no longer strikes a
+  piranha. EVAL-0..1499: teacher 4.255 -> 4.455, floor 4+ 899, floor 6+ 496.
 - Stats: Upgrade scrolls could not be used at all headless (item picker, `CHANGELOG.md` Unreleased). Fixed;
   the teacher now reads, upgrades and equips, and explores before descending: 2.56 mean depth, floor 4+ 27
   of 200, 3 stalls. Upgrades stay scarce before death (mean armour +0.16, no tier-2 armour worn: it needs

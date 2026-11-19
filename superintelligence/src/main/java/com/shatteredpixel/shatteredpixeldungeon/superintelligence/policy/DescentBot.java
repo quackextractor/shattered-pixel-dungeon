@@ -250,7 +250,7 @@ public final class DescentBot {
 		int width = Dungeon.level.width();
 		int hero = Dungeon.hero.pos;
 		for (Mob mob : Dungeon.hero.getVisibleEnemies()){
-			if (!mob.isAlive() || !Dungeon.level.adjacent( mob.pos, hero ) || Travel.peaceful( mob )) continue;
+			if (!mob.isAlive() || !Dungeon.level.adjacent( mob.pos, hero ) || Tactics.leftAlone( mob )) continue;
 			int dx = mob.pos % width - hero % width;
 			int dy = mob.pos / width - hero / width;
 			for (Action a : Action.values()){

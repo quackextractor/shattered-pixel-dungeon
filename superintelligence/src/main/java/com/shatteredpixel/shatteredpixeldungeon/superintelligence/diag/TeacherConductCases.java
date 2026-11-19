@@ -9,6 +9,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GnollExile;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Goo;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Piranha;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor;
@@ -32,7 +33,7 @@ import java.util.function.Consumer;
 
 final class TeacherConductCases {
 
-	static final int CHECKS = 11;
+	static final int CHECKS = 12;
 
 	private static final String SEED = "TEACHER-A";
 
@@ -53,6 +54,31 @@ final class TeacherConductCases {
 		checkAnUpgradeUnlocksTheNextTier( true );
 		checkAnUpgradeUnlocksTheNextTier( false );
 		checkTheTeacherHealsEarlierAgainstABoss();
+		checkAPiranhaIsLeftInItsWater();
+	}
+
+	private static void checkAPiranhaIsLeftInItsWater(){
+		SPDEnv env = fresh( HeroClass.WARRIOR );
+		int cell = cellInLine( 1, 1 );
+		if (cell < 0){
+			fail.accept( "no open cell beside the hero, so a piranha could not be placed" );
+			return;
+		}
+		Level.set( cell, Terrain.WATER );
+		Mob piranha = place( new Piranha(), cell, true );
+		env.step( Action.WAIT, 0 );
+		DescentBot bot = new DescentBot();
+		int[] secondary = new int[ 1 ];
+		for (int i = 0; i < 3 && env.running() && Dungeon.level.adjacent( Dungeon.hero.pos, piranha.pos ); i++){
+			Action action = bot.act( env, secondary );
+			if (action.directional() && Dungeon.hero.pos + action.dx + action.dy * Dungeon.level.width() == piranha.pos){
+				fail.accept( "beside a piranha in its water the teacher's step " + ( i + 1 ) + " struck it: it cannot follow onto land,"
+						+ " and it out-bites every hero on these floors" );
+				return;
+			}
+			env.step( action, secondary[ 0 ] );
+		}
+		if (Dungeon.level.adjacent( Dungeon.hero.pos, piranha.pos )) fail.accept( "after 3 teacher steps the hero still stands beside a piranha's water" );
 	}
 
 	private static void checkAnUpgradeUnlocksTheNextTier( boolean withArmour ){

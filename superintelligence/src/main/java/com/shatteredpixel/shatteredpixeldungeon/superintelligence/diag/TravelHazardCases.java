@@ -32,7 +32,7 @@ import java.util.function.Consumer;
 
 final class TravelHazardCases {
 
-	static final int CHECKS = 6;
+	static final int CHECKS = 7;
 
 	private static final String SEED = "SCN-1";
 
@@ -49,6 +49,7 @@ final class TravelHazardCases {
 		checkAnUnseenRoomIsStillExplored();
 		checkAHeroInsideAHazardTravelsOut();
 		checkPiranhaWaterClosesOnceThePiranhaIsSeen();
+		checkAHeroOnTheShoreLeavesBeforeTravellingOn();
 		checkNoTravelPathCrossesAPassiveExile();
 	}
 
@@ -167,10 +168,12 @@ final class TravelHazardCases {
 			fail.accept( "no two open cells in view on depth 1 of " + SEED + ", so piranha water could not be tested" );
 			return;
 		}
+		int shore = -1;
+		for (int d : PathFinder.NEIGHBOURS8) if (shore < 0 && pool + d != pool + 1 && open( pool + d )) shore = pool + d;
 		Level.set( pool, Terrain.WATER );
 		Level.set( pool + 1, Terrain.WATER );
-		if (!Travel.walkable( level )[ pool + 1 ]){
-			fail.accept( "water with no piranha seen in it is closed to travel at " + ( pool + 1 ));
+		if (shore < 0 || !Travel.walkable( level )[ pool + 1 ] || !Travel.walkable( level )[ shore ]){
+			fail.accept( "water with no piranha seen in it, or its shore at " + shore + ", is closed to travel at " + ( pool + 1 ));
 			return;
 		}
 		Piranha piranha = Piranha.random();
@@ -181,9 +184,45 @@ final class TravelHazardCases {
 			fail.accept( "water joined to a piranha in view at " + pool + " is still open to travel, so TRAVEL_ITEM wades in" );
 			return;
 		}
+		if (Travel.walkable( level )[ shore ]){
+			fail.accept( "the shore at " + shore + " beside piranha water is still open to travel: a piranha bites whatever stands next to its water" );
+			return;
+		}
+		Travel.rules = 1;
+		boolean shoreUnderOne = Travel.walkable( level )[ shore ], waterUnderOne = Travel.walkable( level )[ pool + 1 ];
+		Travel.rules = 0;
+		boolean waterUnderZero = Travel.walkable( level )[ pool + 1 ];
+		Travel.rules = Travel.RULES;
+		if (!shoreUnderOne || waterUnderOne || !waterUnderZero) fail.accept( "travel rules 1 must close piranha water and leave its shore open, and"
+				+ " rules 0 must leave both open, or recordings made under them replay differently: shore under 1 " + shoreUnderOne
+				+ ", water under 1 " + waterUnderOne + ", water under 0 " + waterUnderZero );
 		Travel.remember();
 		level.heroFOV[ pool ] = false;
 		if (Travel.walkable( level )[ pool + 1 ]) fail.accept( "piranha water reopened to travel as soon as the piranha left view" );
+	}
+
+	private static void checkAHeroOnTheShoreLeavesBeforeTravellingOn(){
+		fresh();
+		Level level = Dungeon.level;
+		int width = level.width(), at = -1;
+		for (int c = width + 1; c < level.length() - width - 4 && at < 0; c++){
+			if (open( c - 1 ) && open( c ) && open( c + 1 ) && open( c + 2 ) && open( c + 3 ) && level.insideMap( c + 1 - width )
+					&& level.insideMap( c + 1 + width ) && level.distance( Dungeon.hero.pos, c ) >= 2) at = c;
+		}
+		if (at < 0){
+			fail.accept( "no run of five open cells in view on depth 1 of " + SEED + ", so leaving a shore could not be tested" );
+			return;
+		}
+		for (Heap heap : new ArrayList<>( level.heaps.valueList() )) heap.destroy();
+		for (int water : new int[]{ at + 1 - width, at + 1, at + 1 + width }) Level.set( water, Terrain.WATER );
+		level.drop( new Food(), at + 3 );
+		Piranha piranha = new Piranha();
+		piranha.pos = at + 1;
+		GameScene.add( piranha );
+		stand( at );
+		int step = Travel.step( Action.TRAVEL_ITEM, false );
+		if (step < 0 || step % width != at % width - 1) fail.accept( "on the shore at " + at + " of piranha water, with a ration across it, TRAVEL_ITEM"
+				+ " steps to " + step + ": a hero inside a hazard must take the shortest way out before it travels on" );
 	}
 
 	private static void checkNoTravelPathCrossesAPassiveExile(){

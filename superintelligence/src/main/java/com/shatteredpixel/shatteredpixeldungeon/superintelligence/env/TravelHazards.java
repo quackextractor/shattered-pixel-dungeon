@@ -65,7 +65,11 @@ final class TravelHazards {
 				int cell = open.poll();
 				for (int d : PathFinder.NEIGHBOURS8){
 					int n = cell + d;
-					if (n < 0 || n >= out.length || out[ n ] || !level.water[ n ]) continue;
+					if (n < 0 || n >= out.length || out[ n ]) continue;
+					if (!level.water[ n ]){
+						if (Travel.rules >= 2) out[ n ] = true;
+						continue;
+					}
 					out[ n ] = true;
 					open.add( n );
 				}

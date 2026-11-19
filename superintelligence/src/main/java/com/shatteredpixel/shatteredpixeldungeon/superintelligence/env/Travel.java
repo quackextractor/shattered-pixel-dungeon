@@ -32,7 +32,7 @@ public final class Travel {
 
 	private static final float GAS_MEMORY_TURNS = 30f;
 
-	public static final int RULES = 1;
+	public static final int RULES = 2;
 
 	public static int rules = RULES;
 
@@ -84,10 +84,24 @@ public final class Travel {
 		if (action == Action.TRAVEL_ITEM && target == Dungeon.hero.pos) return target;
 		if (target < 0 || target == Dungeon.hero.pos) return -1;
 		boolean[] base = cachedWalkable( Dungeon.level );
+		int exit = rules >= 2 ? wayOut( base ) : -1;
+		if (exit >= 0) target = exit;
 		boolean[] walk = cachedPass.clone();
 		if (Actor.findChar( target ) == null) walk[ target ] = base[ target ];
 		int step = PathFinder.getStep( Dungeon.hero.pos, target, walk );
 		return step >= 0 && Dungeon.level.adjacent( Dungeon.hero.pos, step ) ? step : -1;
+	}
+
+	private static int wayOut( boolean[] base ){
+		boolean[] hazard = TravelHazards.cells( Dungeon.level );
+		if (!hazard[ Dungeon.hero.pos ]) return -1;
+		PathFinder.buildDistanceMap( Dungeon.hero.pos, cachedPass );
+		int exit = -1;
+		for (int c = 0; c < hazard.length; c++){
+			if (hazard[ c ] || !base[ c ] || PathFinder.distance[ c ] == Integer.MAX_VALUE) continue;
+			if (exit < 0 || PathFinder.distance[ c ] < PathFinder.distance[ exit ]) exit = c;
+		}
+		return exit;
 	}
 
 	public static boolean[] passThrough( Level level ){

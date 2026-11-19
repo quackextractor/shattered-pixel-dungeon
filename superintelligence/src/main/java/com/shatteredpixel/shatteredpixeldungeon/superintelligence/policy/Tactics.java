@@ -56,6 +56,10 @@ public final class Tactics {
 		waited = 0;
 	}
 
+	static boolean leftAlone( Mob mob ){
+		return mob instanceof Piranha || Travel.peaceful( mob );
+	}
+
 	private static boolean dodgeable( Mob mob, Hero hero ){
 		if (mob.speed() > hero.speed() || mob.flying || mob instanceof Goo) return false;
 		return !(mob instanceof Shaman || mob instanceof GnollTrickster || mob instanceof DM100 || mob instanceof Eye
@@ -250,7 +254,7 @@ public final class Tactics {
 			if (dodge != null) return dodge;
 		}
 		for (Mob mob : Dungeon.hero.getVisibleEnemies()){
-			if (mob.isAlive() && level.adjacent( mob.pos, hero.pos ) && mob.surprisedBy( hero ) && !Travel.peaceful( mob )){
+			if (mob.isAlive() && level.adjacent( mob.pos, hero.pos ) && mob.surprisedBy( hero ) && !leftAlone( mob )){
 				Action hit = DescentBot.toward( mask, hero.pos, mob.pos );
 				if (hit != null){
 					endDance();
