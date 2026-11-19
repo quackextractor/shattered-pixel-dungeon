@@ -11,8 +11,22 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Goo;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Piranha;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Shopkeeper;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor;
+import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
+import com.shatteredpixel.shatteredpixeldungeon.items.food.SmallRation;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfIdentify;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTeleportation;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.MissileWeapon;
+import com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel;
+import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
+import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.Room;
+import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.special.ShopRoom;
+import com.watabou.utils.PathFinder;
+import java.util.ArrayList;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHaste;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfUpgrade;
@@ -33,7 +47,7 @@ import java.util.function.Consumer;
 
 final class TeacherConductCases {
 
-	static final int CHECKS = 12;
+	static final int CHECKS = 15;
 
 	private static final String SEED = "TEACHER-A";
 
@@ -55,6 +69,101 @@ final class TeacherConductCases {
 		checkAnUpgradeUnlocksTheNextTier( false );
 		checkTheTeacherHealsEarlierAgainstABoss();
 		checkAPiranhaIsLeftInItsWater();
+		checkAKnownIdentifyScrollGoesToAnUnknownPotion();
+		checkTheGambleNeedsAFoeBeside();
+		checkTheTeacherBuysFoodAndHealingFirst();
+	}
+
+	private static int held( Class< ? extends Item > type ){
+		int count = 0;
+		for (Item item : Dungeon.hero.belongings.backpack.items) if (type.isInstance( item )) count += item.quantity();
+		return count;
+	}
+
+	private static void checkAKnownIdentifyScrollGoesToAnUnknownPotion(){
+		SPDEnv env = fresh( HeroClass.WARRIOR );
+		PotionOfHaste potion = new PotionOfHaste();
+		potion.collect();
+		ScrollOfIdentify scroll = new ScrollOfIdentify();
+		scroll.identify();
+		scroll.collect();
+		env.step( Action.WAIT, 0 );
+		DescentBot bot = new DescentBot();
+		int[] secondary = new int[ 1 ];
+		for (int i = 0; i < 6 && env.running() && !potion.isKnown(); i++) env.step( bot.act( env, secondary ), secondary[ 0 ] );
+		if (!potion.isKnown() || held( PotionOfHaste.class ) != 1) fail.accept( "holding a known scroll of identify and an unknown potion for 6"
+				+ " steps the teacher left the potion " + ( potion.isKnown() ? "known but gone" : "unknown" ) + " (" + held( ScrollOfIdentify.class )
+				+ " scroll left): it meets its potions by drinking them when dying" );
+	}
+
+	private static Action dyingNearARat( int least, int most ){
+		SPDEnv env = fresh( HeroClass.WARRIOR );
+		Hero hero = Dungeon.hero;
+		hero.belongings.backpack.items.removeIf( i -> i instanceof MissileWeapon || i instanceof PotionOfHealing );
+		new PotionOfHaste().collect();
+		hero.HP = hero.HT / 5;
+		int cell = cellInLine( least, most );
+		if (cell < 0) return null;
+		place( new Rat(), cell, true );
+		env.step( Action.WAIT, 0 );
+		return new DescentBot().act( env, new int[ 1 ] );
+	}
+
+	private static void checkTheGambleNeedsAFoeBeside(){
+		Action beside = dyingNearARat( 1, 1 ), far = dyingNearARat( 4, 5 );
+		if (beside == null || far == null){
+			fail.accept( "no open cell for a rat beside and four away from the hero, so the potion gamble could not be tested" );
+			return;
+		}
+		if (beside != Action.USE) fail.accept( "at a fifth of its health with a rat beside it and only an unknown potion the teacher chose "
+				+ beside + ": the gamble finds healing more often than it kills" );
+		if (far == Action.USE) fail.accept( "at a fifth of its health with a rat four cells off the teacher drank an unknown potion:"
+				+ " 24 of 41 burning deaths were that drink" );
+	}
+
+	private static void checkTheTeacherBuysFoodAndHealingFirst(){
+		SPDEnv env = fresh( HeroClass.WARRIOR );
+		Hero hero = Dungeon.hero;
+		Dungeon.level.activateTransition( hero, new LevelTransition( Dungeon.level, hero.pos, LevelTransition.Type.REGULAR_EXIT, 6, 0,
+				LevelTransition.Type.REGULAR_ENTRANCE ));
+		env.step( Action.WAIT, 0 );
+		Level level = Dungeon.level;
+		ShopRoom shop = null;
+		if (Dungeon.depth == 6 && level instanceof RegularLevel){
+			for (Room room : ((RegularLevel) level).rooms()) if (room instanceof ShopRoom) shop = (ShopRoom) room;
+		}
+		int price = 0, rations = 0, potions = 0;
+		for (Heap heap : level.heaps.valueList()){
+			if (heap.type != Heap.Type.FOR_SALE || !(heap.peek() instanceof SmallRation || heap.peek() instanceof PotionOfHealing)) continue;
+			price += Shopkeeper.sellPrice( heap.peek() );
+			if (heap.peek() instanceof SmallRation) rations++;
+			else potions++;
+		}
+		if (shop == null || rations == 0 || potions == 0){
+			fail.accept( "depth 6 of " + SEED + " has no shop selling rations and a healing potion, so buying could not be tested" );
+			return;
+		}
+		for (Mob mob : new ArrayList<>( level.mobs )){
+			if (mob instanceof NPC) continue;
+			Actor.remove( mob );
+			level.mobs.remove( mob );
+		}
+		hero.belongings.backpack.items.removeIf( i -> i instanceof Food );
+		Dungeon.gold = price;
+		int door = level.pointToCell( shop.entrance() ), inside = -1;
+		for (int d : PathFinder.NEIGHBOURS4) if (shop.inside( level.cellToPoint( door + d ))) inside = door + d;
+		ScrollOfTeleportation.appear( hero, inside );
+		Dungeon.observe();
+		env.step( Action.WAIT, 0 );
+		int healing = held( PotionOfHealing.class );
+		DescentBot bot = new DescentBot();
+		int[] secondary = new int[ 1 ];
+		for (int i = 0; i < 80 && env.running() && Dungeon.gold > 0; i++) env.step( bot.act( env, secondary ), secondary[ 0 ] );
+		if (held( SmallRation.class ) < rations || held( PotionOfHealing.class ) < healing + potions){
+			fail.accept( "in a shop with exactly the gold for its " + rations + " rations and " + potions + " healing potion, and no food, the"
+					+ " teacher holds " + held( SmallRation.class ) + " rations, " + ( held( PotionOfHealing.class ) - healing )
+					+ " more healing and " + Dungeon.gold + " of " + price + " gold after 80 steps: it buys whatever its path crosses" );
+		}
 	}
 
 	private static void checkAPiranhaIsLeftInItsWater(){

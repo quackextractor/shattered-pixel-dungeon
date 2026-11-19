@@ -96,6 +96,16 @@ Floor 1 is solved: `teach-demo-31` reaches depth>=2 in ~90% of episodes, mean de
   The piranha deaths were loot fetched from the shore, a hero inside a hazard pathing across it, and melee against the fish.
   Travel rules 2 close the shore and send a hero inside a hazard out by the shortest way; the teacher no longer strikes a
   piranha. EVAL-0..1499: teacher 4.255 -> 4.455, floor 4+ 899, floor 6+ 496.
+- 2026-11-19, food, potions and the shop. Resting is 24-36% of the teacher's decisions on floors 1-4, a ration buys 300 turns
+  and a floor takes about 400: starving at death 42% on floor 6, 37% on 7, 61% on 8. Lowering or raising the rest thresholds
+  loses depth either way (4.348-4.448 against 4.552 on EVAL-0..499), so the thresholds stand and the teacher now buys rations
+  and healing on floor 6, reads known scrolls of identify on unknown potions, and gambles on an unknown potion only with a
+  foe beside it. EVAL-0..1499: teacher 4.455 -> 4.621, floor 6+ 546.
+  - Policy: `train-1119b` (30 more minutes at 91846e739) reads 4.217 against 4.192 for the same weights before the run; the
+    teacher then read 4.455. Training adds little now; the policy follows the teacher through `TACTIC`, `HUNT`, `ITEM` and travel.
+  - Seen and open: on floor 9 a hero hit a necromancer's skeleton for 400 steps while the necromancer healed it; 15-20 runs in
+    1500 end STALLED on floor 5 alternating `TRAVEL_STAIRS` and `TRAVEL_EXPLORE`; runs that rest out a floor's 1500 turns end
+    as TURN_LIMIT (8 -> 15 in 1500 once food is bought).
 - Stats: Upgrade scrolls could not be used at all headless (item picker, `CHANGELOG.md` Unreleased). Fixed;
   the teacher now reads, upgrades and equips, and explores before descending: 2.56 mean depth, floor 4+ 27
   of 200, 3 stalls. Upgrades stay scarce before death (mean armour +0.16, no tier-2 armour worn: it needs

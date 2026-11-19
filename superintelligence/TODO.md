@@ -19,7 +19,10 @@ entry and leaves this list, or moves to `REJECTED.md`.
       still cornered in about a third of the decisions made during a charge, and never uses a consumable on Goo (at death the
       pack holds Liquid Flame in 93 of 486 runs, Frost in 31, stones in most).
 - [ ] **Floors 1-3** (`issues.md` 20): 660 of 1500 teacher runs end there, to gnolls, swarms, crabs, burning and piranhas.
-- [ ] **Unblessed ankh** : the revival is not offered headless; the episode ends as a death (`CHANGELOG.md`, the reset fix).
+- [ ] **Unblessed ankh**: the revival is not offered headless; the episode ends as a death (`CHANGELOG.md`, the reset fix).
+- [ ] **Floor 5 stalls** (`issues.md` 20): 15-20 teacher runs in 1500 end STALLED there, alternating `TRAVEL_STAIRS` and `TRAVEL_EXPLORE`.
+- [ ] **Necromancer** (`issues.md` 20): the teacher hits the summoned skeleton while the necromancer heals it.
+- [ ] **Per-floor turn cap** (`issues.md` 20): `env.turn_limit_per_floor` 1500 ends runs that rest with food in hand (15 in 1500).
 - [ ] **Magical fire and trap rooms** (`issues.md` 20): travel still enters `MagicalFireRoom` and `TrapsRoom`; the prototype gained
       +0.01 and +0.02 over pool and sentry alone, so they were left out of `TravelHazards`.
 - [ ] **Policy cannot see gas or fire** (`issues.md` 20): no `GridChannel` plane. The teacher's escape step is `TACTIC` since

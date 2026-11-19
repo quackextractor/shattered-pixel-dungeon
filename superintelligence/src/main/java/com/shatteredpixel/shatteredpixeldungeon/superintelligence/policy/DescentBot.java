@@ -14,6 +14,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfStrength;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfIdentify;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfUpgrade;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.SpiritBow;
@@ -33,6 +34,8 @@ import com.shatteredpixel.shatteredpixeldungeon.superintelligence.rl.Policy;
 public final class DescentBot {
 
 	private final Tactics tactics = new Tactics();
+
+	private final Shopping shopping = new Shopping();
 
 	private int lastHp = -1;
 
@@ -56,6 +59,7 @@ public final class DescentBot {
 		waited = 0;
 		searched.clear();
 		tried.clear();
+		shopping.reset();
 	}
 
 	public boolean fresh(){
@@ -162,6 +166,8 @@ public final class DescentBot {
 		boolean famished = hunger != null && hunger.hunger() >= Hunger.HUNGRY;
 		boolean calm = !hurt && !famished && hero.getVisibleEnemies().isEmpty() && legal( mask, Action.REST );
 		boolean fed = foodSlot( env ) >= 0;
+		Action buy = hero.getVisibleEnemies().isEmpty() ? shopping.step( mask ) : null;
+		if (buy != null) return buy;
 		if (calm && hero.HP * 10 < hero.HT * (fed ? 9 : 6)) return Action.REST;
 		if (legal( mask, Action.TRAVEL_ITEM )) return Action.TRAVEL_ITEM;
 		if (legal( mask, Action.TRAVEL_EXPLORE )) return Action.TRAVEL_EXPLORE;
@@ -260,6 +266,22 @@ public final class DescentBot {
 		return null;
 	}
 
+	private static boolean unknownPotion( Item item ){
+		return item instanceof Potion && !((Potion) item).isKnown();
+	}
+
+	private static boolean holdsUnknownPotion(){
+		for (Item item : Dungeon.hero.belongings.backpack.items) if (unknownPotion( item )) return true;
+		return false;
+	}
+
+	private static boolean foeBeside(){
+		for (Mob mob : Dungeon.hero.getVisibleEnemies()){
+			if (mob.isAlive() && Dungeon.level.adjacent( mob.pos, Dungeon.hero.pos ) && !Tactics.leftAlone( mob )) return true;
+		}
+		return false;
+	}
+
 	private static boolean bossHunting(){
 		for (Mob mob : Dungeon.hero.getVisibleEnemies()){
 			if (mob.isAlive() && mob.state == mob.HUNTING && mob.properties().contains( Char.Property.BOSS )) return true;
@@ -279,7 +301,7 @@ public final class DescentBot {
 			if (mask[ i ] < 0.5f || item == null) continue;
 			if (item instanceof PotionOfHealing && ((Potion) item).isKnown()) return i;
 			if (item instanceof Waterskin && !((Waterskin) item).isEmpty()) fallback = i;
-			else if (fallback < 0 && item instanceof Potion && !((Potion) item).isKnown()) fallback = i;
+			else if (fallback < 0 && unknownPotion( item ) && foeBeside()) fallback = i;
 		}
 		return fallback;
 	}
@@ -347,24 +369,26 @@ public final class DescentBot {
 		Hero hero = Dungeon.hero;
 		for (int i = 0; i < mask.length; i++){
 			Item item = env.mapper().slot( i );
-			if (mask[ i ] < 0.5f || item == null || tried.contains( item )) continue;
+			if (mask[ i ] < 0.5f || item == null) continue;
+			if (item instanceof ScrollOfIdentify && ((Scroll) item).isKnown() && holdsUnknownPotion()) return i;
+			if (tried.contains( item )) continue;
 			if (item instanceof PotionOfStrength && item.isIdentified()) return i;
 			if (item instanceof ScrollOfUpgrade || (item instanceof Scroll && !((Scroll) item).isKnown())) return i;
 			if (item instanceof Armor && betterArmor( (Armor) item, hero )) return i;
 			if (item instanceof MeleeWeapon && betterWeapon( (MeleeWeapon) item, hero )) return i;
-			if (item instanceof Potion && !((Potion) item).isKnown() && hero.HP >= hero.HT && Dungeon.level.water[ hero.pos ]) return i;
+			if (unknownPotion( item ) && hero.HP >= hero.HT && Dungeon.level.water[ hero.pos ]) return i;
 		}
 		return -1;
 	}
 
-	private static boolean betterWeapon( MeleeWeapon weapon, Hero hero ){
+	static boolean betterWeapon( MeleeWeapon weapon, Hero hero ){
 		Object held = hero.belongings.weapon();
 		if (weapon.cursedKnown && weapon.cursed) return false;
 		if (weapon.STRReq() > hero.STR() || weapon instanceof MagesStaff || held instanceof MagesStaff) return false;
 		return held == null || (held instanceof MeleeWeapon && weapon.tier > ((MeleeWeapon) held).tier);
 	}
 
-	private static boolean betterArmor( Armor armor, Hero hero ){
+	static boolean betterArmor( Armor armor, Hero hero ){
 		Armor worn = hero.belongings.armor();
 		if (armor.cursedKnown && armor.cursed) return false;
 		if (armor.STRReq() > hero.STR()) return false;
@@ -387,6 +411,7 @@ public final class DescentBot {
 		float[] mask = env.slotMask();
 		Hero hero = Dungeon.hero;
 		int first = -1;
+		for (int i = 0; i < mask.length; i++) if (mask[ i ] > 0.5f && unknownPotion( env.mapper().slot( i ))) return i;
 		for (boolean armour : new boolean[]{ true, false }){
 			for (int i = 0; i < mask.length; i++){
 				if (mask[ i ] > 0.5f && oneUpgradeShort( env.mapper().slot( i ), hero, armour )) return i;
