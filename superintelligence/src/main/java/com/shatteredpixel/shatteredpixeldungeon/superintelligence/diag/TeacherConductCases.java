@@ -59,7 +59,7 @@ import java.util.function.Consumer;
 
 final class TeacherConductCases {
 
-	static final int CHECKS = 23;
+	static final int CHECKS = 24;
 
 	private static final String SEED = "TEACHER-A";
 
@@ -92,6 +92,19 @@ final class TeacherConductCases {
 		checkARangedFoeIsCharged();
 		checkTalentPointsAreSpent();
 		checkTheTeacherPicksTheTalentItOpened();
+		checkABossFloorIsExploredAtFullHealth();
+	}
+
+	private static void checkABossFloorIsExploredAtFullHealth(){
+		SPDEnv env = fresh( HeroClass.WARRIOR );
+		Dungeon.hero.HP = Dungeon.hero.HT - 1;
+		Dungeon.depth = 5;
+		DescentBot bot = new DescentBot();
+		bot.label( env, Policy.HEAD_ACTION );
+		Action step = bot.primitive( Action.HUNT );
+		Dungeon.depth = 1;
+		if (step != Action.REST) fail.accept( "calm on a boss floor one HP short of full, the teacher's calm step is " + step
+				+ ": it walked into Goo hurt, and lost Goo fights started at 36 of 43 HP against 43 of 45 in won ones" );
 	}
 
 	private static void checkTheTeacherPicksTheTalentItOpened(){

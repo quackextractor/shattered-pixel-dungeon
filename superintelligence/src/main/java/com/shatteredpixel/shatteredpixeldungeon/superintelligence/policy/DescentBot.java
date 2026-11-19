@@ -190,6 +190,7 @@ public final class DescentBot {
 
 	private static Action calmStep( float[] mask, boolean calm, boolean fed ){
 		Hero hero = Dungeon.hero;
+		if (calm && Dungeon.bossLevel() && hero.HP < hero.HT) return Action.REST;
 		if (calm && hero.HP * 10 < hero.HT * (fed ? 9 : 6)) return Action.REST;
 		if (legal( mask, Action.TRAVEL_ITEM )) return Action.TRAVEL_ITEM;
 		if (legal( mask, Action.TRAVEL_EXPLORE )) return Action.TRAVEL_EXPLORE;
