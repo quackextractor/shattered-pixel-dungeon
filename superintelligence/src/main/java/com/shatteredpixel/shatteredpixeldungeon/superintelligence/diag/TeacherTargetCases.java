@@ -18,13 +18,51 @@ import java.util.function.Consumer;
 
 final class TeacherTargetCases {
 
-	static final int CHECKS = 2;
+	static final int CHECKS = 3;
 
 	private TeacherTargetCases(){}
 
 	static void run( Consumer< String > fail ){
 		necromancerBeforeSkeleton( fail );
 		mageSwapsToAWeaponAgainstABoss( fail );
+		focusFire( fail );
+	}
+
+	private static void focusFire( Consumer< String > fail ){
+		SPDEnv env = TeacherConductCases.fresh( HeroClass.WARRIOR );
+		Dungeon.hero.belongings.backpack.items.removeIf( i -> i instanceof MissileWeapon );
+		int fullCell = TeacherConductCases.cellInLine( 1, 1 );
+		if (fullCell < 0){
+			fail.accept( "no open cell beside the hero, so two rats could not be placed" );
+			return;
+		}
+		Mob full = TeacherConductCases.place( new com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat(), fullCell, true );
+		full.state = full.PASSIVE;
+		full.HP = full.HT;
+		int weakCell = TeacherConductCases.cellInLine( 1, 1 );
+		if (weakCell < 0){
+			fail.accept( "no second open cell beside the hero, so the one-hit rat could not be placed" );
+			return;
+		}
+		Mob weak = TeacherConductCases.place( new com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat(), weakCell, true );
+		weak.state = weak.PASSIVE;
+		weak.HP = 1;
+		if (full.HP <= weak.HP){
+			fail.accept( "the two rats did not land as a full one and a one-hit one beside the hero" );
+			return;
+		}
+		env.step( Action.WAIT, 0 );
+		DescentBot bot = new DescentBot();
+		int label = bot.label( env, Policy.HEAD_ACTION );
+		Action step = bot.primitive( Action.TACTIC );
+		int width = Dungeon.level.width();
+		int landed = step != null && step.directional()
+				? Dungeon.hero.pos + step.dx + step.dy * width : Dungeon.hero.pos;
+		if (label != Action.TACTIC.index || landed != weak.pos){
+			fail.accept( "beside two rats, one at 1 of " + weak.HT + " health and one at " + full.HP + " of " + full.HT
+					+ ", the teacher labels " + ( label < 0 ? "nothing" : Action.values()[ label ].name() )
+					+ " and its step lands at " + landed + " instead of the one-hit rat at " + weak.pos );
+		}
 	}
 
 	private static void necromancerBeforeSkeleton( Consumer< String > fail ){
