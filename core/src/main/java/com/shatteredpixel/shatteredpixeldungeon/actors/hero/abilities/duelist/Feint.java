@@ -122,7 +122,7 @@ public class Feint extends ArmorAbility {
 		image.syncToHero(hero);
 
 		int imageAttackPos;
-		Char enemyTarget = TargetHealthIndicator.instance.target();
+		Char enemyTarget = TargetHealthIndicator.instance == null ? null : TargetHealthIndicator.instance.target();
 		if (enemyTarget != null && enemyTarget.alignment == Char.Alignment.ENEMY){
 			imageAttackPos = enemyTarget.pos;
 		} else {

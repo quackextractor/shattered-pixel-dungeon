@@ -159,7 +159,7 @@ public class Ratmogrify extends ArmorAbility {
 
 			GameScene.add(rat);
 
-			TargetHealthIndicator.instance.target(null);
+			if (TargetHealthIndicator.instance != null) TargetHealthIndicator.instance.target(null);
 			CellEmitter.get(rat.pos).burst(Speck.factory(Speck.WOOL), 4);
 			Sample.INSTANCE.play(Assets.Sounds.PUFF);
 

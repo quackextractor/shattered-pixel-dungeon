@@ -134,7 +134,8 @@ public class Pasty extends Food {
 							&& !Char.hasProp(ch, Char.Property.MINIBOSS)
 							&& ch.alignment == Char.Alignment.ENEMY
 							&& Dungeon.level.adjacent(hero.pos, ch.pos)){
-						if (target == null || ch == TargetHealthIndicator.instance.target()){
+						if (target == null || (TargetHealthIndicator.instance != null
+								&& ch == TargetHealthIndicator.instance.target())){
 							target = ch;
 						}
 					}

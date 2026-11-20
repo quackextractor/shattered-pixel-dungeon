@@ -736,6 +736,7 @@ public abstract class Char extends Actor {
 		} else if (this == Dungeon.hero
 				&& Dungeon.hero.heroClass != HeroClass.CLERIC
 				&& Dungeon.hero.hasTalent(Talent.SHIELD_OF_LIGHT)
+				&& TargetHealthIndicator.instance != null
 				&& TargetHealthIndicator.instance.target() == enemy){
 			//33/50%
 			if (Random.Int(6) < 1+Dungeon.hero.pointsInTalent(Talent.SHIELD_OF_LIGHT)){
