@@ -275,16 +275,30 @@ public final class DescentBot {
 		return false;
 	}
 
+	private static boolean weaker( Mob a, Mob b ){
+		return a.HP < b.HP || (a.HP == b.HP && a.pos < b.pos);
+	}
+
 	private static Action attack( float[] mask ){
 		int width = Dungeon.level.width();
 		int hero = Dungeon.hero.pos;
+		Mob best = null;
+		Mob guarded = null;
 		for (Mob mob : Dungeon.hero.getVisibleEnemies()){
-			if (!mob.isAlive() || !Dungeon.level.adjacent( mob.pos, hero ) || Tactics.leftAlone( mob )) continue;
-			int dx = mob.pos % width - hero % width;
-			int dy = mob.pos / width - hero / width;
-			for (Action a : Action.values()){
-				if (a.directional() && a.dx == dx && a.dy == dy && legal( mask, a )) return a;
+			if (!mob.isAlive() || Tactics.leftAlone( mob )) continue;
+			Mob guardian = Tactics.guardian( mob );
+			if (guardian != null){
+				if (Dungeon.level.adjacent( guardian.pos, hero ) && (best == null || weaker( guardian, best ))) best = guardian;
+				else if (guarded == null) guarded = guardian;
+				continue;
 			}
+			if (Dungeon.level.adjacent( mob.pos, hero ) && (best == null || weaker( mob, best ))) best = mob;
+		}
+		if (best == null) return guarded == null ? null : Tactics.approach( mask, guarded );
+		int dx = best.pos % width - hero % width;
+		int dy = best.pos / width - hero / width;
+		for (Action a : Action.values()){
+			if (a.directional() && a.dx == dx && a.dy == dy && legal( mask, a )) return a;
 		}
 		return null;
 	}
@@ -390,6 +404,7 @@ public final class DescentBot {
 		for (Mob mob : hero.getVisibleEnemies()){
 			int range = Dungeon.level.distance( hero.pos, mob.pos );
 			if (!mob.isAlive() || range < 2 || futile( mob ) || Travel.peaceful( mob )) continue;
+			if (Tactics.guardian( mob ) != null) continue;
 			if (new Ballistica( hero.pos, mob.pos, Ballistica.PROJECTILE ).collisionPos != mob.pos) continue;
 			if (best == null || range < Dungeon.level.distance( hero.pos, best.pos )) best = mob;
 		}

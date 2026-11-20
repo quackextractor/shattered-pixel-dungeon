@@ -114,6 +114,14 @@ public final class Tactics {
 		return DescentBot.toward( mask, hero, beside == hero ? door : PathFinder.getStep( hero, beside, walk ) );
 	}
 
+	static Mob guardian( Mob mob ){
+		if (!(mob instanceof Necromancer.NecroSkeleton)) return null;
+		for (Mob other : Dungeon.hero.getVisibleEnemies()){
+			if (other.isAlive() && other instanceof Necromancer) return other;
+		}
+		return null;
+	}
+
 	static boolean leftAlone( Mob mob ){
 		return mob instanceof Piranha || Travel.peaceful( mob );
 	}
@@ -174,8 +182,21 @@ public final class Tactics {
 		return walk;
 	}
 
-	private static Action stepTo( float[] mask, int cell ){
-		Hero hero = Dungeon.hero;
+	static Action approach( float[] mask, Mob target ){
+		Level level = Dungeon.level;
+		boolean[] walk = walkable( level );
+		int best = -1;
+		for (int d : PathFinder.NEIGHBOURS8){
+			int cell = target.pos + d;
+			if (cell < 0 || cell >= walk.length || !walk[ cell ] || Actor.findChar( cell ) != null) continue;
+			if (best < 0 || level.distance( Dungeon.hero.pos, cell ) < level.distance( Dungeon.hero.pos, best )) best = cell;
+		}
+		if (best < 0 || best == Dungeon.hero.pos) return null;
+		int step = PathFinder.getStep( Dungeon.hero.pos, best, walk );
+		return step < 0 ? null : DescentBot.toward( mask, Dungeon.hero.pos, step );
+	}
+
+	private static Action stepTo( float[] mask, int cell ){		Hero hero = Dungeon.hero;
 		Level level = Dungeon.level;
 		int step = PathFinder.getStep( hero.pos, cell, walkable( level ) );
 		if (step < 0 || Actor.findChar( step ) != null) return null;
@@ -315,7 +336,8 @@ public final class Tactics {
 			if (dodge != null) return dodge;
 		}
 		for (Mob mob : Dungeon.hero.getVisibleEnemies()){
-			if (mob.isAlive() && level.adjacent( mob.pos, hero.pos ) && mob.surprisedBy( hero ) && !leftAlone( mob )){
+			if (mob.isAlive() && level.adjacent( mob.pos, hero.pos ) && mob.surprisedBy( hero )
+					&& !leftAlone( mob ) && guardian( mob ) == null){
 				Action hit = DescentBot.toward( mask, hero.pos, mob.pos );
 				if (hit != null){
 					endDance();

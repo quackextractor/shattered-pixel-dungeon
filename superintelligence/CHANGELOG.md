@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The teacher hits a necromancer before its skeleton. `NecroSkeleton` is raised again by its `Necromancer`, so damaging the skeleton while the necromancer lives trades a hit for nothing; `Tactics.guardian` marks the skeleton as protected while a living `Necromancer` or `SpectralNecromancer` is visible, `DescentBot.attack` and `shootable` skip it, the sneak attack in `Tactics.act` skips it, and `Tactics.approach` walks the hero to a free cell beside the guardian rather than onto the skeleton. `teachercheck` case 26 (`checkANecromancerIsHitBeforeItsSkeleton`): red without the rule, `MOVE_NW` onto the skeleton; green, the necromancer is hit within 20 steps and the skeleton keeps its 20.
+
 ### Fixed
 - `viewcheck` no longer fails its continue-on-divergence diagnostic when the "on" child freezes after it has already played past the divergence. Two full runs on 2026-11-19 failed with that child silent after step 42 of 44 (heartbeat stopped at frame 480 of 646), so the comparison read `on=null`; it did not recur in two more full runs or 13 isolated ones. A stalled child now counts the step it reached, which is the evidence the check needs (42 against 10), and every stalled child is dumped (`jstack` plus its output) to `out/evidence/viewcheck-stalls/` before it is killed. The per-child stall line is `[WARN]`; the verdict stays with the caller. New diagnostic: a child stalled after step 42 counts as 42 (red with the count removed).
 
