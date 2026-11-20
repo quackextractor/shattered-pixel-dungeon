@@ -20,7 +20,7 @@ public class EnvConfig {
 	}
 
 
-	public int turnLimitPerFloor = 1500;
+	public int turnLimitPerFloor = 1800;
 
 
 	public int turnLimitTotal = 40000;
