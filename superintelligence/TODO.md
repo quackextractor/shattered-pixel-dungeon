@@ -20,19 +20,17 @@ entry and leaves this list, or moves to `REJECTED.md`.
       Lost fights take 14.6 damage from charged hits against 4.4 in won ones; 30 of 508 charged turns have no cell out of
       reach. Measured and dropped on 2026-11-19: higher corner-escape cap, stepping to a neighbour with a dodge, Liquid Flame
       thrown at Goo (out of water he is rarely 3+ cells off), healing at 60% or 70% against a boss. Kept: rest to full on a
-      boss floor. Untried: drinking a known Haste (held at 8% of Goo encounters), fighting from cells that keep a dodge open
-      before Goo pumps.
-- [ ] **Floors 1-3** (`issues.md` 20): 660 of 1500 teacher runs end there, to gnolls, swarms, crabs, burning and piranhas.
-- [ ] **Unblessed ankh**: the revival is not offered headless; the episode ends as a death (`CHANGELOG.md`, the reset fix).
-- [ ] **Crystal and golden keys** (`issues.md` 20): only iron-key doors are opened; locked chests and crystal doors are not.
-- [ ] **Unguarded indicator sites** (`ENGINE-CHANGES.md`): `SHIELD_OF_LIGHT`, `Ratmogrify`, `Feint`, `Pasty` read `TargetHealthIndicator.instance` unchecked.
-- [ ] **Necromancer** (`issues.md` 20): the teacher hits the summoned skeleton while the necromancer heals it.
-- [ ] **Per-floor turn cap** (`issues.md` 20): `env.turn_limit_per_floor` 1500 ends runs that rest with food in hand (15 in 1500).
+      boss floor. Landed 2026-11-20: a Mage swaps to a real weapon against a boss, and Goo fights with a tier-2 weapon win
+      93.8% against 71.9%. Untried and unsupported by the 500-episode corpus: a known Haste (28 fights held it, 5 losses
+      qualified, and all 5 losses that drank it died too); dodge-open cells cannot be read from the step tables.
+- [ ] **Floors 1-3** (`issues.md` 20): 116 of 500 latest-teacher runs end there (23.2%), not 660 of 1500, which came from an
+      older teacher. 91 of 105 deaths end with 2+ adjacent foes, entering at 0.82 HP and taking 23 damage. Focus fire landed
+      2026-11-20; the rest is group fights and the runs that die with no potion found.
+- [ ] **Unblessed ankh**: 4 of 500 runs held one and 2 of 483 deaths (0.41%), so the revival is not worth a rule now.
 - [ ] **Magical fire and trap rooms** (`issues.md` 20): travel still enters `MagicalFireRoom` and `TrapsRoom`; the prototype gained
       +0.01 and +0.02 over pool and sentry alone, so they were left out of `TravelHazards`.
 - [ ] **Policy cannot see gas or fire** (`issues.md` 20): no `GridChannel` plane. The teacher's escape step is `TACTIC` since
       2026-11-19, which the policy takes; a plane would let it decide for itself.
-- [ ] **Seed schedule holds 10 dungeons** (`issues.md` 20): `Trainer.advanceSchedule` never widens before floor 10; memorisation suggested.
 - [ ] **Survive floors 2-4, beat Goo** (`issues.md` 20): the goal; the sections below are its history.
 - [x] **Full mechanic coverage** (plan superintelligence/plans/2026-11-15-mechanic-coverage.md): covered 966 of 966, 21 excluded; the ratchet is gone and `coveragecheck` fails on any uncovered key.
 

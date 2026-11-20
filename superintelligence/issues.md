@@ -146,3 +146,11 @@ Floor 1 is solved: `teach-demo-31` reaches depth>=2 in ~90% of episodes, mean de
   of 200, 3 stalls. Upgrades stay scarce before death (mean armour +0.16, no tier-2 armour worn: it needs
   11 strength). Remaining gap is combat: 197 of 200 still die to ordinary depth 2-3 mobs, swarms of flies
   the largest single group, hero level ~2.3.
+- 2026-11-20, the latest teacher corpus re-read (`out/evidence/failure-1118/p12-teacher`, 500 episodes at 5.73) and six
+  rules landed (`CHANGELOG.md`, evidence `out/evidence/session-1120/`). 116 runs end on floors 1-3 (23.2%), not 660 of
+  1500: that figure came from the 4.455 teacher. 91 of 105 early deaths end with 2+ adjacent foes, entering at 0.82 HP and
+  taking 23 damage. Goo is met 352 times, won 290 (82%), lost 59; 9 of 500 end TURN_LIMIT, none resting; 4 runs hold an
+  unblessed ankh and 2 of 483 deaths do (0.41%). The six rules read 5.758 on EVAL-0..1499 at 0.5, floor 6+ 864, against
+  5.697 / 826 for the same weights and teacher with none of them; a retrain on the 2026-11-19 labels took the policy from
+  5.627 to 5.697 with a 0.016 gap to its teacher. Widening the seed schedule after Goo read 5.739 against 5.758 and is in
+  `REJECTED.md`.

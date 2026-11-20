@@ -4,6 +4,7 @@ Proposals not done, with reason and trigger. Measurements: `CHANGELOG.md`.
 
 | proposal | verdict | reason | revisit when |
 | --- | --- | --- | --- |
+| Widen the seed schedule to 100 seeds once Goo is cleared | declined | one 240-generation run from `train-1120a` under 100 seeds read 5.739 on EVAL-0..1499 against 5.758 for the same weights on the 10-seed schedule (floor 6+ 861 against 864, turns 2023 against 2027, teacher agreement 0.999); the 0.019 drop is inside noise and there is no gain. `out/evidence/session-1120/seedwide-1120-eval.log`, `seedwide-1120-train.log` | a paired evaluation, or a run long enough for 100 seeds to be learned; the memorisation signal rests on 10 seeds |
 | `reward.stair_potential_weight` 2.0 -> 10.0 | declined | 0 of 960 reach floor 2; objective 5 sigma worse. Term telescopes; pays for stairs observation does not carry. `out/evidence/descend-30-ab.txt` | observation carries unseen stairs |
 | Ego-centred observation grid | deferred | rewrites every plane, voids every checkpoint. Exit beacon already survives window edge | next measured run that may break weights |
 | Native / ONNX / GPU learner | declined | after the conv fixes `Conv2D` is ~72% of an update and per-sample; batching the trunk across a chunk gained 7% at 8 threads (`out/evidence/perf-1022.txt`). A GPU needs batched convolution and adds a platform matrix | conv is batched and still the wall |
