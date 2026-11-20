@@ -20,6 +20,9 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Statue;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
 import com.shatteredpixel.shatteredpixeldungeon.items.Dewdrop;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
+import com.shatteredpixel.shatteredpixeldungeon.items.keys.CrystalKey;
+import com.shatteredpixel.shatteredpixeldungeon.items.keys.GoldenKey;
+import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
@@ -34,7 +37,7 @@ public final class Travel {
 
 	private static final float GAS_MEMORY_TURNS = 30f;
 
-	public static final int RULES = 4;
+	public static final int RULES = 5;
 
 	public static int rules = RULES;
 
@@ -133,7 +136,7 @@ public final class Travel {
 
 	private static boolean[] passThrough( Level level, boolean[] walk ){
 		for (Heap heap : level.heaps.valueList()){
-			if (heap.type == Heap.Type.LOCKED_CHEST || heap.type == Heap.Type.CRYSTAL_CHEST) walk[ heap.pos ] = false;
+			if ((heap.type == Heap.Type.LOCKED_CHEST || heap.type == Heap.Type.CRYSTAL_CHEST) && !keyed( heap )) walk[ heap.pos ] = false;
 			if (rules >= 4 && (heap.type == Heap.Type.SKELETON || heap.type == Heap.Type.TOMB)) walk[ heap.pos ] = false;
 		}
 		for (Mob mob : level.mobs){
@@ -155,7 +158,15 @@ public final class Travel {
 		return exit >= 0 && known( level, exit ) && !(rules >= 3 && level.locked) ? exit : -1;
 	}
 
+	private static boolean keyed( Heap heap ){
+		if (rules < 5 || Dungeon.branch != 0) return false;
+		if (heap.type == Heap.Type.LOCKED_CHEST) return Notes.keyCount( new GoldenKey( Dungeon.depth )) > 0;
+		if (heap.type == Heap.Type.CRYSTAL_CHEST) return Notes.keyCount( new CrystalKey( Dungeon.depth )) > 0;
+		return false;
+	}
+
 	private static boolean collectable( Heap heap ){
+		if (rules >= 5 && keyed( heap )) return !(heap.peek() instanceof Dewdrop);
 		if (rules >= 4 && heap.type == Heap.Type.SKELETON) return false;
 		if (heap.type != Heap.Type.HEAP && heap.type != Heap.Type.CHEST && heap.type != Heap.Type.SKELETON
 				&& heap.type != Heap.Type.REMAINS) return false;
