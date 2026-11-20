@@ -146,28 +146,3 @@ Floor 1 is solved: `teach-demo-31` reaches depth>=2 in ~90% of episodes, mean de
   of 200, 3 stalls. Upgrades stay scarce before death (mean armour +0.16, no tier-2 armour worn: it needs
   11 strength). Remaining gap is combat: 197 of 200 still die to ordinary depth 2-3 mobs, swarms of flies
   the largest single group, hero level ~2.3.
-
-## 41. GPU reads stall a long run - OPEN
-
-Two of two full runs on the 30-plane network died about 20 minutes in: generation time climbs from about 2 s to 14-23 s
-from minute 5 to 9, with workers parked in `clEnqueueReadBuffer`, the machine about 20% busy and 27 s of GC in 20
-minutes, then the watchdog fires with no worker progress for 180 s and for 900 s. No driver reset is logged. A 7-minute
-run did not reach it, and `flip-long`, on 23 planes, ran 30 minutes without it.
-
-`out/analysis/gpu/GpuSoak.java` drives `BatchedInference` alone with Discord and video open: 48 threads hold 71,700
-forwards/s for 90 s, worst 2.9 ms after warm-up; the weights from the stalled run hold 66,000-70,000; 5 threads hold 10,000
-and adding a live PPO update holds 49,000, worst 28 ms. So GPU capacity, those weights and Discord are not the cause, and
-the stall needs something only real collection does. On a stall the log does not say what the inference threads were
-reading, so the watchdog should record that.
-
-`clear-long`, 1250 generations in 32 minutes at 39K turns/s on the same network, ran with no stall, no forward over 500 ms and no
-episode over 8 s after the PC was cleared. Two runs with apps open had died. This does not rule the apps out and contradicts the
-Discord line above, which only covers inference alone. The cause is still unknown; `TrainerWorkers.reportSlowest` and the watchdog
-diagnostics now log the next stall. A stall under normal use remains a trainer bug.
-
-2026-11-15: 30 minutes with apps open (100 generations, then 685 resumed, 48 x 2 in-process) ran with no stall at 21-25K turns/s;
-`out/evidence/post-review.log`, `post-review2.log`. One run past the 20-minute mark is not proof; an hours-long run is still owed.
-
-2026-11-18: the hours-long run, with apps open: 2 hours, 1923 generations, 48 x 2 in-process, 23-26K turns/s throughout, no
-watchdog, slowest generation 25 s (the first, warm-up), slowest episode 21 s. Three runs past 20 minutes without a stall since
-the diagnostics landed; the cause of the two original stalls is still unknown. `out/evidence/train-1118c.log`.

@@ -12,7 +12,6 @@ entry and leaves this list, or moves to `REJECTED.md`.
 - [ ] **Update leftovers** (P2): im2col/col2im, packed kernels, fused LSTM, slice sum.
 - [ ] **Env CPU** (P3): structural only now (packed observation, travel masks per state version, incremental reward); point fixes measured as noise.
 - [ ] **Engine hot paths** (P5): `ShadowCaster`, `PathFinder`, scheduling; bit-identical only.
-- [ ] **GPU stall under normal use** (`issues.md` 41): an hours-long run with the new diagnostics; 30 minutes on 2026-11-15 did not stall.
 - [ ] **Train on the late 2026-11-19 teacher rules** (`issues.md` 20): `train-1119d`, not retrained, reads 5.627 at temperature
       0.5 against a 5.713 teacher on EVAL-0..1499 (was 5.188 at 1.0 against 5.325). Temperature is settled (0.5, `README.md`);
       the rest is labels it has never trained on (Mage close zap, Rogue cloak, boss-floor rest, Tengu). One 30-minute run
@@ -81,8 +80,8 @@ entry and leaves this list, or moves to `REJECTED.md`.
 - [ ] **Inference round trip binds now (2026-11-04).** 48 x 2 async is the default: idle machine 43K turns/s
       steady over 30 minutes, ~34K with the machine in use. Env-only 118K at 139 us of core time a turn,
       inference 130K forwards/s at 256 callers, so 48 envs wait ~1.1 ms a step and neither CPU nor GPU
-      compute is full. Plan 3's seven items are in `CHANGELOG.md` and `REJECTED.md`. Next: plan 2 C, and
-      an hours-long run; the longest in-process run so far is 30 minutes.
+      compute is full. Plan 3's seven items are in `CHANGELOG.md` and `REJECTED.md`. Next: plan 2 C. The
+      hours-long run is done: 2 hours in-process on 2026-11-18, no stall (`out/evidence/train-1118c.log`).
 - [ ] **Throughput plan 2 (2026-11-04, replaces the estimates below, all made on a throttled machine).**
       Target unchanged: 220,000 turns/s. Now: env leg 76-114K, best end-to-end ~18-20K (24 in-process envs,
       async). Inference capacity scales with callers: 36.8K/58.7K/71.0K forwards/s at 48/96/192 with a game
