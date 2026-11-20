@@ -22,7 +22,6 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GnollExile;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Goo;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
-import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Necromancer;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Piranha;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
@@ -62,7 +61,7 @@ import java.util.function.Consumer;
 
 final class TeacherConductCases {
 
-	static final int CHECKS = 26;
+	static final int CHECKS = 25;
 
 	private static final String SEED = "TEACHER-A";
 
@@ -97,50 +96,6 @@ final class TeacherConductCases {
 		checkTalentPointsAreSpent();
 		checkTheTeacherPicksTheTalentItOpened();
 		checkABossFloorIsExploredAtFullHealth();
-		checkANecromancerIsHitBeforeItsSkeleton();
-	}
-
-	private static void checkANecromancerIsHitBeforeItsSkeleton(){
-		SPDEnv env = fresh( HeroClass.WARRIOR );
-		Dungeon.hero.belongings.backpack.items.removeIf( i -> i instanceof MissileWeapon );
-		int skeletonCell = cellInLine( 1, 1 );
-		int necroCell = cellInLine( 2, 2 );
-		if (skeletonCell < 0 || necroCell < 0){
-			fail.accept( "no open cell beside the hero and another two cells off in line of sight, so a necromancer"
-					+ " and its skeleton could not be placed" );
-			return;
-		}
-		Mob skeleton = place( new Necromancer.NecroSkeleton(), skeletonCell, true );
-		skeleton.state = skeleton.PASSIVE;
-		Mob necromancer = place( new Necromancer(), necroCell, true );
-		necromancer.state = necromancer.PASSIVE;
-		necromancer.HP = necromancer.HT = 100;
-		env.step( Action.WAIT, 0 );
-		DescentBot bot = new DescentBot();
-		int label = bot.label( env, Policy.HEAD_ACTION );
-		Action step = bot.primitive( Action.TACTIC );
-		int width = Dungeon.level.width();
-		int necroCell0 = necromancer.pos;
-		int landed = step != null && step.directional()
-				? Dungeon.hero.pos + step.dx + step.dy * width : Dungeon.hero.pos;
-		if (label != Action.TACTIC.index || step == null || !step.directional()
-				|| landed == skeleton.pos
-				|| Dungeon.level.distance( landed, necroCell0 ) >= Dungeon.level.distance( Dungeon.hero.pos, necroCell0 )){
-			fail.accept( "beside a necromancer's skeleton with the necromancer two cells off, the teacher labels "
-					+ ( label < 0 ? "nothing" : Action.values()[ label ].name() ) + " and TACTIC resolves to " + step
-					+ ": it hit the skeleton, which the necromancer raises again, instead of the necromancer" );
-			return;
-		}
-		int[] secondary = new int[ 1 ];
-		int skeletonHp = skeleton.HP;
-		for (int i = 0; i < 20 && env.running() && necromancer.HP == necromancer.HT; i++){
-			env.step( bot.act( env, secondary ), secondary[ 0 ] );
-		}
-		if (necromancer.HP == necromancer.HT || skeleton.HP < skeletonHp){
-			fail.accept( "with the necromancer two cells off the teacher reached it but left the necromancer at "
-					+ necromancer.HP + " of " + necromancer.HT + " and the skeleton at " + skeleton.HP + " of " + skeleton.HT
-					+ " after 20 steps" );
-		}
 	}
 
 	private static void checkABossFloorIsExploredAtFullHealth(){

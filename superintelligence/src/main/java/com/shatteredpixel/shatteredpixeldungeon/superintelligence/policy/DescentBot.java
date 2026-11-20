@@ -151,6 +151,7 @@ public final class DescentBot {
 			tacticStep = Tactics.toWater( mask );
 			if (tacticStep != null) return tacticStep;
 		}
+		if (bossHunting() && Tactics.bossWeaponSlot( env ) >= 0 && legal( mask, Action.USE )) return Action.USE;
 		Action tactic = tactics.act( mask, rangedSlot( env ) >= 0 && legal( mask, Action.USE ) );
 		tacticStep = tactic;
 		if (tactic != null) return tactic;
@@ -345,6 +346,7 @@ public final class DescentBot {
 
 	private int useSlot( SPDEnv env ){
 		int pick = dying() ? healSlot( env ) : -1;
+		if (pick < 0 && bossHunting()) pick = Tactics.bossWeaponSlot( env );
 		if (pick < 0) pick = rangedSlot( env );
 		if (pick < 0 && approaching() && ClassKit.cloakReady( Dungeon.hero )) pick = slotOf( env, CloakOfShadows.class );
 		if (pick < 0) pick = improveSlot( env );
@@ -431,7 +433,8 @@ public final class DescentBot {
 	static boolean betterWeapon( MeleeWeapon weapon, Hero hero ){
 		Object held = hero.belongings.weapon();
 		if (weapon.cursedKnown && weapon.cursed) return false;
-		if (weapon.STRReq() > hero.STR() || weapon instanceof MagesStaff || held instanceof MagesStaff) return false;
+		if (weapon.STRReq() > hero.STR() || weapon instanceof MagesStaff) return false;
+		if (held instanceof MagesStaff) return bossHunting() && weapon.tier > ((MeleeWeapon) held).tier;
 		return held == null || (held instanceof MeleeWeapon && weapon.tier > ((MeleeWeapon) held).tier);
 	}
 

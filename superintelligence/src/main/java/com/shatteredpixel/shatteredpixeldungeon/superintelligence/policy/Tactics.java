@@ -122,6 +122,17 @@ public final class Tactics {
 		return null;
 	}
 
+	static int bossWeaponSlot( com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.SPDEnv env ){
+		float[] mask = env.slotMask();
+		for (int i = 0; i < mask.length; i++){
+			com.shatteredpixel.shatteredpixeldungeon.items.Item item = env.mapper().slot( i );
+			if (mask[ i ] > 0.5f && item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon
+					&& DescentBot.betterWeapon( (com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon) item,
+							Dungeon.hero )) return i;
+		}
+		return -1;
+	}
+
 	static boolean leftAlone( Mob mob ){
 		return mob instanceof Piranha || Travel.peaceful( mob );
 	}
