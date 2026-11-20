@@ -303,50 +303,66 @@ public class TravelCheck {
 		SPDEnv env = fresh( SEEDS[ 0 ] );
 		int cell = seenCellAway( 3 );
 		if (cell < 0) return 0;
-		for (com.shatteredpixel.shatteredpixeldungeon.items.Heap heap
-				: new java.util.ArrayList<>( Dungeon.level.heaps.valueList() )) heap.destroy();
-		com.shatteredpixel.shatteredpixeldungeon.items.Heap chest = Dungeon.level.drop(
-				new com.shatteredpixel.shatteredpixeldungeon.items.Gold( 10 ), cell );
-		chest.type = type;
-		chest.seen = true;
-		Dungeon.observe();
-		Travel.invalidate();
-		Travel.rules = Travel.RULES;
-		int without = Travel.target( Action.TRAVEL_ITEM, false );
-		boolean closed = !Travel.passThrough( Dungeon.level )[ cell ];
-		if (without == cell || !closed){
-			fail( "a " + type + " at " + cell + " with no " + key.getClass().getSimpleName() + " is a TRAVEL_ITEM target "
-					+ without + " and its cell is " + ( closed ? "closed" : "walkable" ));
-			return 0;
+		try {
+			for (com.shatteredpixel.shatteredpixeldungeon.items.Heap heap
+					: new java.util.ArrayList<>( Dungeon.level.heaps.valueList() )) heap.destroy();
+			com.shatteredpixel.shatteredpixeldungeon.items.Heap chest = Dungeon.level.drop(
+					new com.shatteredpixel.shatteredpixeldungeon.items.Gold( 10 ), cell );
+			chest.type = type;
+			chest.seen = true;
+			Dungeon.observe();
+			Travel.rules = Travel.RULES;
+			if (!notATarget( cell, type, "with no key" )) return 0;
+			com.shatteredpixel.shatteredpixeldungeon.items.keys.Key wrong = key
+					instanceof com.shatteredpixel.shatteredpixeldungeon.items.keys.GoldenKey
+					? new com.shatteredpixel.shatteredpixeldungeon.items.keys.CrystalKey( Dungeon.depth )
+					: new com.shatteredpixel.shatteredpixeldungeon.items.keys.GoldenKey( Dungeon.depth );
+			com.shatteredpixel.shatteredpixeldungeon.journal.Notes.add( wrong );
+			boolean wrongClosed = notATarget( cell, type, "holding only a " + wrong.getClass().getSimpleName() );
+			com.shatteredpixel.shatteredpixeldungeon.journal.Notes.remove( wrong );
+			if (!wrongClosed) return 0;
+			com.shatteredpixel.shatteredpixeldungeon.journal.Notes.add( key );
+			Dungeon.branch = 1;
+			boolean branchClosed = notATarget( cell, type, "holding its key off the main branch" );
+			Dungeon.branch = 0;
+			if (!branchClosed) return 0;
+			Travel.rules = 4;
+			if (!notATarget( cell, type, "holding its key under rules 4" )) return 0;
+			Travel.rules = Travel.RULES;
+			Travel.invalidate();
+			int target = Travel.target( Action.TRAVEL_ITEM, false );
+			int step = Travel.step( Action.TRAVEL_ITEM, false );
+			boolean open = Travel.passThrough( Dungeon.level )[ cell ];
+			if (target != cell || step < 0 || !open){
+				fail( "holding a " + key.getClass().getSimpleName() + ", the " + type + " at " + cell + " is target " + target
+						+ " with step " + step + " and its cell is " + ( open ? "walkable" : "closed" ));
+				return 0;
+			}
+			for (int i = 0; i < 30 && env.running() && chest.type == type; i++){
+				env.step( env.actionMask()[ Action.TRAVEL_ITEM.index ] > 0.5f ? Action.TRAVEL_ITEM : Action.WAIT, 0 );
+			}
+			if (chest.type == type){
+				fail( "TRAVEL_ITEM reached nothing: the " + type + " at " + cell + " stayed closed after 30 steps with its key" );
+				return 0;
+			}
+			return 1;
+		} finally {
+			Dungeon.branch = 0;
+			Travel.rules = Travel.RULES;
+			Travel.invalidate();
 		}
-		com.shatteredpixel.shatteredpixeldungeon.journal.Notes.add( key );
-		Travel.rules = 4;
-		Travel.invalidate();
-		int old = Travel.target( Action.TRAVEL_ITEM, false );
-		boolean oldClosed = !Travel.passThrough( Dungeon.level )[ cell ];
-		if (old == cell || !oldClosed){
-			fail( "under rules 4 a keyed " + type + " at " + cell + " is target " + old + " and its cell is "
-					+ ( oldClosed ? "closed" : "walkable" ) + ", so an old recording would resolve differently" );
-			return 0;
-		}
-		Travel.rules = Travel.RULES;
+	}
+
+	private static boolean notATarget( int cell, com.shatteredpixel.shatteredpixeldungeon.items.Heap.Type type, String why ){
 		Travel.invalidate();
 		int target = Travel.target( Action.TRAVEL_ITEM, false );
-		int step = Travel.step( Action.TRAVEL_ITEM, false );
-		boolean open = Travel.passThrough( Dungeon.level )[ cell ];
-		if (target != cell || step < 0 || !open){
-			fail( "holding a " + key.getClass().getSimpleName() + ", the " + type + " at " + cell + " is target " + target
-					+ " with step " + step + " and its cell is " + ( open ? "walkable" : "closed" ));
-			return 0;
+		boolean closed = !Travel.passThrough( Dungeon.level )[ cell ];
+		if (target == cell || !closed){
+			fail( why + ", the " + type + " at " + cell + " is target " + target + " and its cell is "
+					+ ( closed ? "closed" : "walkable" ));
+			return false;
 		}
-		for (int i = 0; i < 30 && env.running() && chest.type == type; i++){
-			env.step( env.actionMask()[ Action.TRAVEL_ITEM.index ] > 0.5f ? Action.TRAVEL_ITEM : Action.WAIT, 0 );
-		}
-		if (chest.type == type){
-			fail( "TRAVEL_ITEM reached nothing: the " + type + " at " + cell + " stayed closed after 30 steps with its key" );
-			return 0;
-		}
-		return 1;
+		return true;
 	}
 
 	private static void fail( String message ){

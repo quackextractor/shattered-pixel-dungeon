@@ -166,7 +166,7 @@ public final class Travel {
 	}
 
 	private static boolean collectable( Heap heap ){
-		if (rules >= 5 && keyed( heap )) return !(heap.peek() instanceof Dewdrop);
+		if (keyed( heap )) return !(heap.peek() instanceof Dewdrop);
 		if (rules >= 4 && heap.type == Heap.Type.SKELETON) return false;
 		if (heap.type != Heap.Type.HEAP && heap.type != Heap.Type.CHEST && heap.type != Heap.Type.SKELETON
 				&& heap.type != Heap.Type.REMAINS) return false;

@@ -122,6 +122,42 @@ public final class Tactics {
 		return null;
 	}
 
+	private static boolean weaker( Mob a, Mob b ){
+		return a.HP < b.HP || (a.HP == b.HP && a.pos < b.pos);
+	}
+
+	private static Action direction( float[] mask, Mob target ){
+		if (target == null) return null;
+		int width = Dungeon.level.width();
+		int dx = target.pos % width - Dungeon.hero.pos % width;
+		int dy = target.pos / width - Dungeon.hero.pos / width;
+		for (Action a : Action.values()){
+			if (a.directional() && a.dx == dx && a.dy == dy && mask[ a.index ] > 0.5f) return a;
+		}
+		return null;
+	}
+
+	static Action strike( float[] mask ){
+		Hero hero = Dungeon.hero;
+		Mob guardian = null, foe = null, skeleton = null, seek = null;
+		for (Mob mob : hero.getVisibleEnemies()){
+			if (!mob.isAlive() || leftAlone( mob )) continue;
+			Mob ward = guardian( mob );
+			if (ward != null){
+				if (Dungeon.level.adjacent( ward.pos, hero.pos )){
+					if (guardian == null || weaker( ward, guardian )) guardian = ward;
+				} else if (seek == null) seek = ward;
+				if (Dungeon.level.adjacent( mob.pos, hero.pos ) && (skeleton == null || weaker( mob, skeleton ))) skeleton = mob;
+				continue;
+			}
+			if (Dungeon.level.adjacent( mob.pos, hero.pos ) && (foe == null || weaker( mob, foe ))) foe = mob;
+		}
+		Action hit = direction( mask, guardian );
+		if (hit == null) hit = direction( mask, foe );
+		if (hit == null && guardian == null && foe == null && seek != null) hit = approach( mask, seek );
+		return hit != null ? hit : direction( mask, skeleton );
+	}
+
 	static int bossWeaponSlot( com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.SPDEnv env ){
 		float[] mask = env.slotMask();
 		for (int i = 0; i < mask.length; i++){
@@ -207,7 +243,8 @@ public final class Tactics {
 		return step < 0 ? null : DescentBot.toward( mask, Dungeon.hero.pos, step );
 	}
 
-	private static Action stepTo( float[] mask, int cell ){		Hero hero = Dungeon.hero;
+	private static Action stepTo( float[] mask, int cell ){
+		Hero hero = Dungeon.hero;
 		Level level = Dungeon.level;
 		int step = PathFinder.getStep( hero.pos, cell, walkable( level ) );
 		if (step < 0 || Actor.findChar( step ) != null) return null;

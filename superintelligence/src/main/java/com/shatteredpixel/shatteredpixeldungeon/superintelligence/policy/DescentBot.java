@@ -276,32 +276,8 @@ public final class DescentBot {
 		return false;
 	}
 
-	private static boolean weaker( Mob a, Mob b ){
-		return a.HP < b.HP || (a.HP == b.HP && a.pos < b.pos);
-	}
-
 	private static Action attack( float[] mask ){
-		int width = Dungeon.level.width();
-		int hero = Dungeon.hero.pos;
-		Mob best = null;
-		Mob guarded = null;
-		for (Mob mob : Dungeon.hero.getVisibleEnemies()){
-			if (!mob.isAlive() || Tactics.leftAlone( mob )) continue;
-			Mob guardian = Tactics.guardian( mob );
-			if (guardian != null){
-				if (Dungeon.level.adjacent( guardian.pos, hero ) && (best == null || weaker( guardian, best ))) best = guardian;
-				else if (guarded == null) guarded = guardian;
-				continue;
-			}
-			if (Dungeon.level.adjacent( mob.pos, hero ) && (best == null || weaker( mob, best ))) best = mob;
-		}
-		if (best == null) return guarded == null ? null : Tactics.approach( mask, guarded );
-		int dx = best.pos % width - hero % width;
-		int dy = best.pos / width - hero / width;
-		for (Action a : Action.values()){
-			if (a.directional() && a.dx == dx && a.dy == dy && legal( mask, a )) return a;
-		}
-		return null;
+		return Tactics.strike( mask );
 	}
 
 	private static boolean unknownPotion( Item item ){
