@@ -154,3 +154,7 @@ Floor 1 is solved: `teach-demo-31` reaches depth>=2 in ~90% of episodes, mean de
   5.697 / 826 for the same weights and teacher with none of them; a retrain on the 2026-11-19 labels took the policy from
   5.627 to 5.697 with a 0.016 gap to its teacher. Widening the seed schedule after Goo read 5.739 against 5.758 and is in
   `REJECTED.md`.
+- 2026-11-22, another 240 generations from `train-1120a` on the merged six rules (`train-1122a`, 18:50): EVAL-0..1499
+  5.756, floor 4+ 1169, floor 6+ 869, turns 2024, agreement 0.998, against 5.758 / 864 for the same weights before the run.
+  Training depth ran 4.5-7.6 and score was flat (+94 +/- 185). The policy is at its teacher-following ceiling under this
+  recipe; more generations of the same shape do not move evaluated depth. `out/evidence/session-1120/train-1122a-eval.log`.

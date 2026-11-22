@@ -30,6 +30,8 @@ entry and leaves this list, or moves to `REJECTED.md`.
       +0.01 and +0.02 over pool and sentry alone, so they were left out of `TravelHazards`.
 - [ ] **Policy cannot see gas or fire** (`issues.md` 20): no `GridChannel` plane. The teacher's escape step is `TACTIC` since
       2026-11-19, which the policy takes; a plane would let it decide for itself.
+- [ ] **Policy ceiling under the current recipe** (`issues.md` 20): 240 more generations read 5.756 against 5.758, floor 6+
+      869 against 864; training is saturated. Raising it needs a different input or network, not more generations.
 - [ ] **Survive floors 2-4, beat Goo** (`issues.md` 20): the goal; the sections below are its history.
 - [x] **Full mechanic coverage** (plan superintelligence/plans/2026-11-15-mechanic-coverage.md): covered 966 of 966, 21 excluded; the ratchet is gone and `coveragecheck` fails on any uncovered key.
 
