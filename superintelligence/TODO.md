@@ -25,7 +25,8 @@ entry and leaves this list, or moves to `REJECTED.md`.
       older teacher. 91 of 105 deaths end with 2+ adjacent foes, entering at 0.82 HP and taking 23 damage. Focus fire landed
       2026-11-20; the rest is group fights and the runs that die with no potion found.
 - [ ] **Floor 4 open packs** (`out/evidence/session-1120/floors45.md`): 20 of 31 floor-4 deaths end with 2+ adjacent foes,
-      against 0 of 18 on floor 5. Focus fire alone does not answer it; a retreat or corridor rule is untried.
+      against 0 of 18 on floor 5. Focus fire landed; the open-room retreat rule read 5.777 against 5.758 at 1500 and is
+      rejected (`REJECTED.md`). What is left needs a different approach to being outnumbered, not another step away.
 - [ ] **Magical fire and trap rooms** (`issues.md` 20): travel still enters `MagicalFireRoom` and `TrapsRoom`; the prototype gained
       +0.01 and +0.02 over pool and sentry alone, so they were left out of `TravelHazards`.
 - [ ] **Policy cannot see gas or fire** (`issues.md` 20): no `GridChannel` plane. The teacher's escape step is `TACTIC` since
