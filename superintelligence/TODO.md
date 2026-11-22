@@ -29,8 +29,9 @@ entry and leaves this list, or moves to `REJECTED.md`.
       rejected (`REJECTED.md`). What is left needs a different approach to being outnumbered, not another step away.
 - [ ] **Magical fire and trap rooms** (`issues.md` 20): travel still enters `MagicalFireRoom` and `TrapsRoom`; the prototype gained
       +0.01 and +0.02 over pool and sentry alone, so they were left out of `TravelHazards`.
-- [ ] **Policy cannot see gas or fire** (`issues.md` 20): no `GridChannel` plane. The teacher's escape step is `TACTIC` since
-      2026-11-19, which the policy takes; a plane would let it decide for itself.
+- [ ] **Policy cannot see gas or fire** (`issues.md` 20): the two-plane change is written and its gates are green, but
+      `gpucheck` fails on the 4-shard CPU reference (3.0e-4 against 1e-4) while the GPU matches the 1-thread reference at
+      3.6e-7. Unblock by accumulating sharded gradients in double; WIP is stashed (`REJECTED.md`).
 - [ ] **Policy ceiling under the current recipe** (`issues.md` 20): 240 more generations read 5.756 against 5.758, floor 6+
       869 against 864; training is saturated. Raising it needs a different input or network, not more generations.
 - [ ] **Survive floors 2-4, beat Goo** (`issues.md` 20): the goal; the sections below are its history.
