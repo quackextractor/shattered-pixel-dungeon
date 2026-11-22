@@ -12,21 +12,20 @@ entry and leaves this list, or moves to `REJECTED.md`.
 - [ ] **Update leftovers** (P2): im2col/col2im, packed kernels, fused LSTM, slice sum.
 - [ ] **Env CPU** (P3): structural only now (packed observation, travel masks per state version, incremental reward); point fixes measured as noise.
 - [ ] **Engine hot paths** (P5): `ShadowCaster`, `PathFinder`, scheduling; bit-identical only.
-- [ ] **Train on the late 2026-11-19 teacher rules** (`issues.md` 20): `train-1119d`, not retrained, reads 5.627 at temperature
-      0.5 against a 5.713 teacher on EVAL-0..1499 (was 5.188 at 1.0 against 5.325). Temperature is settled (0.5, `README.md`);
-      the rest is labels it has never trained on (Mage close zap, Rogue cloak, boss-floor rest, Tengu). One 30-minute run
-      resumed from `train-1119d`, when the GPU and about 15 GB are free (a game held both on 2026-11-19).
 - [ ] **Goo** (`issues.md` 20): still the first killer, 66 of 500 teacher runs at 5.73 (`p12-teacher`), 46 of them on floor 5.
       Lost fights take 14.6 damage from charged hits against 4.4 in won ones; 30 of 508 charged turns have no cell out of
       reach. Measured and dropped on 2026-11-19: higher corner-escape cap, stepping to a neighbour with a dodge, Liquid Flame
       thrown at Goo (out of water he is rarely 3+ cells off), healing at 60% or 70% against a boss. Kept: rest to full on a
       boss floor. Landed 2026-11-20: a Mage swaps to a real weapon against a boss, and Goo fights with a tier-2 weapon win
       93.8% against 71.9%. Untried and unsupported by the 500-episode corpus: a known Haste (28 fights held it, 5 losses
-      qualified, and all 5 losses that drank it died too); dodge-open cells cannot be read from the step tables.
+      qualified, and all 5 losses that drank it died too); dodge-open cells cannot be read from the step tables. Measured
+      and rejected 2026-11-21: healing at 20% boss health (5.620 against 5.678) and healing below half with Ooze (5.684
+      against 5.678), both within noise (`REJECTED.md`).
 - [ ] **Floors 1-3** (`issues.md` 20): 116 of 500 latest-teacher runs end there (23.2%), not 660 of 1500, which came from an
       older teacher. 91 of 105 deaths end with 2+ adjacent foes, entering at 0.82 HP and taking 23 damage. Focus fire landed
       2026-11-20; the rest is group fights and the runs that die with no potion found.
-- [ ] **Unblessed ankh**: 4 of 500 runs held one and 2 of 483 deaths (0.41%), so the revival is not worth a rule now.
+- [ ] **Floor 4 open packs** (`out/evidence/session-1120/floors45.md`): 20 of 31 floor-4 deaths end with 2+ adjacent foes,
+      against 0 of 18 on floor 5. Focus fire alone does not answer it; a retreat or corridor rule is untried.
 - [ ] **Magical fire and trap rooms** (`issues.md` 20): travel still enters `MagicalFireRoom` and `TrapsRoom`; the prototype gained
       +0.01 and +0.02 over pool and sentry alone, so they were left out of `TravelHazards`.
 - [ ] **Policy cannot see gas or fire** (`issues.md` 20): no `GridChannel` plane. The teacher's escape step is `TACTIC` since
