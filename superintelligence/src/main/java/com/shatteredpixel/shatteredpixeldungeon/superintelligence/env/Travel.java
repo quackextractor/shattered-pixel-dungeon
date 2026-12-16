@@ -50,7 +50,7 @@ public final class Travel {
 	private static int version, cachedVersion = -1, cachedPos;
 	private static float cachedNow;
 	private static Level cachedLevel;
-	private static boolean[] cached, cachedPass;
+	private static boolean[] cached, cachedPass, cachedHazards;
 	private static final int[] steps = new int[ 3 ];
 	private static final boolean[] stepKnown = new boolean[ 3 ];
 	private static Level leftLevel;
@@ -91,9 +91,15 @@ public final class Travel {
 		boolean[] base = cachedWalkable( Dungeon.level );
 		int exit = rules >= 2 ? wayOut( base ) : -1;
 		if (exit >= 0) target = exit;
-		boolean[] walk = cachedPass.clone();
-		if (Actor.findChar( target ) == null) walk[ target ] = base[ target ];
+		boolean[] walk = cachedPass;
+		boolean oldTarget = walk[ target ];
+		boolean restore = false;
+		if (Actor.findChar( target ) == null && oldTarget != base[ target ]){
+			walk[ target ] = base[ target ];
+			restore = true;
+		}
 		int step = PathFinder.getStep( Dungeon.hero.pos, target, walk );
+		if (restore) walk[ target ] = oldTarget;
 		if (step < 0 || !Dungeon.level.adjacent( Dungeon.hero.pos, step )) return -1;
 		Char there = rules >= 3 ? Actor.findChar( step ) : null;
 		return there instanceof NPC || (there instanceof Mob && peaceful( (Mob) there )) ? -1 : step;
@@ -116,6 +122,11 @@ public final class Travel {
 		return cachedPass.clone();
 	}
 
+	public static boolean[] passThroughView( Level level ){
+		cachedWalkable( level );
+		return cachedPass;
+	}
+
 	public static void invalidate(){
 		version++;
 	}
@@ -123,8 +134,14 @@ public final class Travel {
 	private static boolean[] cachedWalkable( Level level ){
 		if (cached == null || cachedVersion != version || cachedLevel != level || cachedPos != Dungeon.hero.pos
 				|| cachedNow != Actor.now()){
-			cached = walkable( level );
-			cachedPass = passThrough( level, cached.clone() );
+			int len = level.length();
+			if (cachedHazards == null || cachedHazards.length != len) cachedHazards = new boolean[ len ];
+			TravelHazards.fill( level, cachedHazards );
+			if (cached == null || cached.length != len) cached = new boolean[ len ];
+			walkable( level, cached, cachedHazards );
+			if (cachedPass == null || cachedPass.length != len) cachedPass = cached.clone();
+			else System.arraycopy( cached, 0, cachedPass, 0, len );
+			cachedPass = passThrough( level, cachedPass );
 			stepKnown[ 0 ] = stepKnown[ 1 ] = stepKnown[ 2 ] = false;
 			cachedVersion = version;
 			cachedLevel = level;
@@ -176,6 +193,7 @@ public final class Travel {
 	private static int item(){
 		Level level = Dungeon.level;
 		int hero = Dungeon.hero.pos;
+		cachedWalkable( level );
 		if (leftLevel != level){
 			leftLevel = level;
 			left.clear();
@@ -188,7 +206,7 @@ public final class Travel {
 			if (heap.pos == hero) return hero;
 			if (hazards[ heap.pos ]) continue;
 			if (!built){
-				PathFinder.buildDistanceMap( hero, passThrough( level ) );
+				PathFinder.buildDistanceMap( hero, cachedPass );
 				built = true;
 			}
 			if (PathFinder.distance[ heap.pos ] == Integer.MAX_VALUE) continue;
@@ -200,7 +218,8 @@ public final class Travel {
 	private static int frontier( boolean commit ){
 		Level level = Dungeon.level;
 		int hero = Dungeon.hero.pos;
-		PathFinder.buildDistanceMap( hero, passThrough( level ) );
+		cachedWalkable( level );
+		PathFinder.buildDistanceMap( hero, cachedPass );
 		if (committedLevel == level && committed >= 0 && committed != hero
 				&& PathFinder.distance[ committed ] != Integer.MAX_VALUE && bordersUnknown( level, committed )){
 			frontierEarly = true;
@@ -231,24 +250,45 @@ public final class Travel {
 
 	public static boolean[] walkable( Level level ){
 		boolean[] walk = new boolean[ level.length() ];
+		walkable( level, walk, TravelHazards.cells( level ) );
+		return walk;
+	}
+
+	private static void walkable( Level level, boolean[] walk, boolean[] hazard ){
 		for (int c = 0; c < walk.length; c++){
 			walk[ c ] = level.passable[ c ] && known( level, c ) && !level.avoid[ c ];
 		}
-		for (LevelTransition t : level.transitions){
+		for (int ti = 0; ti < level.transitions.size(); ti++){
+			LevelTransition t = level.transitions.get( ti );
 			if (t.type != LevelTransition.Type.REGULAR_EXIT) walk[ t.cell() ] = false;
 		}
-		boolean[] harmful = harmfulCells( level );
-		for (int c = 0; c < walk.length; c++){
-			if (!harmful[ c ] && !remembered( level, c )) continue;
-			walk[ c ] = false;
-			for (int d : PathFinder.NEIGHBOURS8){
-				if (c + d >= 0 && c + d < walk.length) walk[ c + d ] = false;
+		int len = walk.length;
+		boolean[] fov = level.heroFOV;
+		for (Blob blob : level.blobs.values()){
+			if (blob.volume <= 0 || !HARMFUL.contains( blob.getClass() )) continue;
+			int[] cur = blob.cur;
+			for (int c = 0; c < len; c++){
+				if (cur[ c ] <= 0 || !fov[ c ]) continue;
+				walk[ c ] = false;
+				for (int d : PathFinder.NEIGHBOURS8){
+					int n = c + d;
+					if (n >= 0 && n < len) walk[ n ] = false;
+				}
 			}
 		}
-		boolean[] hazard = TravelHazards.cells( level );
+		if (gasLevel == level && gasSeenAt != null){
+			float now = Actor.now();
+			for (int c = 0; c < len; c++){
+				if (now - gasSeenAt[ c ] >= GAS_MEMORY_TURNS) continue;
+				walk[ c ] = false;
+				for (int d : PathFinder.NEIGHBOURS8){
+					int n = c + d;
+					if (n >= 0 && n < len) walk[ n ] = false;
+				}
+			}
+		}
 		if (!hazard[ Dungeon.hero.pos ]) for (int c = 0; c < walk.length; c++) if (hazard[ c ]) walk[ c ] = false;
 		walk[ Dungeon.hero.pos ] = true;
-		return walk;
 	}
 
 	public static void remember(){
@@ -264,10 +304,6 @@ public final class Travel {
 		for (int c = 0; c < gasSeenAt.length; c++){
 			if (harmful[ c ]) gasSeenAt[ c ] = Actor.now();
 		}
-	}
-
-	private static boolean remembered( Level level, int cell ){
-		return gasLevel == level && Actor.now() - gasSeenAt[ cell ] < GAS_MEMORY_TURNS;
 	}
 
 	private static boolean[] harmfulCells( Level level ){

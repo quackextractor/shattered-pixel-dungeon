@@ -4,6 +4,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
@@ -220,8 +221,11 @@ Action fallback = null;
 
 
 	private boolean hasAdjacentEnemy(){
-		for (Mob mob : Dungeon.hero.getVisibleEnemies()){
-			if (mob.isAlive() && Dungeon.level.adjacent( mob.pos, Dungeon.hero.pos )) return true;
+		Hero hero = Dungeon.hero;
+		int count = hero.visibleEnemies();
+		for (int i = 0; i < count; i++){
+			Mob mob = hero.visibleEnemy( i );
+			if (mob.isAlive() && Dungeon.level.adjacent( mob.pos, hero.pos )) return true;
 		}
 		return false;
 	}

@@ -96,7 +96,9 @@ public class EpisodeCollector {
 	private int episodes;
 
 
-	private final java.util.ArrayDeque<Tail> tail = new java.util.ArrayDeque<>();
+	private int[] tailStepRing = new int[ TAIL_STEPS ];
+	private Transition[] tailTransitions = new Transition[ TAIL_STEPS ];
+	private int tailHead, tailSize;
 
 	private final float[] actionProbs;
 	private final float[] slotProbs;
@@ -121,6 +123,8 @@ public class EpisodeCollector {
 	private int followingItem;
 
 	private float temperature = 1f;
+
+	private final float[] logProbabilityHolder = new float[ 1 ];
 
 	private long labelled, agreed;
 
@@ -180,7 +184,7 @@ public class EpisodeCollector {
 
 	public EpisodeRecord run( SPDEnv env, String seed, HeroClass heroClass ){
 		record.release();
-		tail.clear();
+		clearTail();
 		sampler.reset();
 
 		env.reset( seed, heroClass );
@@ -202,32 +206,40 @@ public class EpisodeCollector {
 			}
 			Transition snapshot = snapshot( env );
 			snapshot.teacherIndex = taught;
-			network.forward( env.grid(), env.gridTouched(), env.gridTouchedCount(), env.inventory(), env.heroFeatures() );
+			forward( env );
 
-			int actionIndex = Policy.sample( network.actionLogits(), env.actionMask(), rng, temperature );
-			int slotIndex = Policy.sample( network.slotLogits(), env.slotMask(), rng, temperature );
-			int targetIndex = Policy.sample( network.targetLogits(), env.targetMask(), rng, temperature );
+			int actionIndex = Policy.sample( network.actionLogits(), env.actionMask(), rng, temperature, logProbabilityHolder );
+			float actionLogProbability = logProbabilityHolder[ 0 ];
+			int slotIndex = Policy.sample( network.slotLogits(), env.slotMask(), rng, temperature, logProbabilityHolder );
+			float slotLogProbability = logProbabilityHolder[ 0 ];
+			int targetIndex = Policy.sample( network.targetLogits(), env.targetMask(), rng, temperature, logProbabilityHolder );
+			float targetLogProbability = logProbabilityHolder[ 0 ];
 			if (followingItem > 0 && taught >= 0){
-				if (liveHead == Policy.HEAD_SLOT) slotIndex = taught;
-				else if (liveHead == Policy.HEAD_TARGET) targetIndex = taught;
+				if (liveHead == Policy.HEAD_SLOT){
+					slotIndex = taught;
+					slotLogProbability = Policy.logProbability( network.slotLogits(), env.slotMask(), taught, temperature );
+				} else if (liveHead == Policy.HEAD_TARGET){
+					targetIndex = taught;
+					targetLogProbability = Policy.logProbability( network.targetLogits(), env.targetMask(), taught, temperature );
+				}
 			}
 
 			int chosen;
+			float logProbability;
 			switch (liveHead) {
 				case Policy.HEAD_SLOT:
-					Policy.probabilities( network.slotLogits(), env.slotMask(), slotProbs );
 					chosen = slotIndex;
+					logProbability = slotLogProbability;
 					break;
 				case Policy.HEAD_TARGET:
-					Policy.probabilities( network.targetLogits(), env.targetMask(), targetProbs );
 					chosen = targetIndex;
+					logProbability = targetLogProbability;
 					break;
 				default:
-					Policy.probabilities( network.actionLogits(), env.actionMask(), actionProbs );
 					chosen = actionIndex;
+					logProbability = actionLogProbability;
 					break;
 			}
-			float logProbability = Policy.logProbability( probabilitiesFor( liveHead ), chosen );
 			if (snapshot.teacherIndex >= 0){
 				labelled++;
 				if (snapshot.teacherIndex == chosen) agreed++;
@@ -238,9 +250,12 @@ public class EpisodeCollector {
 
 			if (wantsByDraw( stepIndex )) record.retain( stepIndex, snapshot );
 
-			tail.addLast( new Tail( stepIndex, snapshot ) );
-			while (tail.size() > tailSteps ){
-				Transition dropped = tail.removeFirst().transition;
+			addTail( stepIndex, snapshot );
+			while (tailSize > tailSteps ){
+				Transition dropped = tailTransitions[ tailHead ];
+				tailTransitions[ tailHead ] = null;
+				tailHead = (tailHead + 1) % tailTransitions.length;
+				tailSize--;
 				if (!record.isRetained( dropped )) dropped.release();
 			}
 
@@ -270,15 +285,17 @@ public class EpisodeCollector {
 					logProbability );
 
 			if (!env.running()){
-				network.forward( env.grid(), env.gridTouched(), env.gridTouchedCount(), env.inventory(), env.heroFeatures() );
+				forward( env );
 				record.finalValue( baseline() );
 			}
 		}
 
-		for (Tail held : tail){
-			if (!record.isRetained( held.transition )) record.retain( held.step, held.transition );
+		for (int i = 0; i < tailSize; i++){
+			int at = (tailHead + i) % tailTransitions.length;
+			Transition held = tailTransitions[ at ];
+			if (!record.isRetained( held )) record.retain( tailStepRing[ at ], held );
 		}
-		tail.clear();
+		clearTail();
 
 		record.computeAdvantages( gamma, lambda );
 		network.resetState();
@@ -297,7 +314,7 @@ public class EpisodeCollector {
 			Replay.Step step = replay.steps.get( i );
 			Action action = Action.valueOf( step.action );
 			Transition t = snapshot( env );
-			network.forward( env.grid(), env.gridTouched(), env.gridTouchedCount(), env.inventory(), env.heroFeatures() );
+			forward( env );
 			t.liveHead = headFor( env );
 			t.actionIndex = action.index;
 			t.slotIndex = step.slot;
@@ -314,6 +331,15 @@ public class EpisodeCollector {
 	}
 
 
+	private void forward( SPDEnv env ){
+		if (network.packedOnly()){
+			network.forwardPacked( env.gridPacked(), null, null, 0, env.inventory(), env.heroFeatures() );
+		} else {
+			network.forwardPacked( env.gridPacked(), env.grid(), env.gridTouched(), env.gridTouchedCount(),
+					env.inventory(), env.heroFeatures() );
+		}
+	}
+
 	private boolean wantsByDraw( int stepIndex ){
 		return sampler.shouldSample( stepIndex, 0, tailSteps, sampleRate, chunkLength,
 				record.sampledCount(), maxSampled, samplingRng );
@@ -322,7 +348,7 @@ public class EpisodeCollector {
 
 	private Transition snapshot( SPDEnv env ){
 		Transition t = take();
-		t.packGrid( env.grid(), env.gridTouched(), env.gridTouchedCount() );
+		t.copyPacked( env.gridPacked() );
 		System.arraycopy( env.inventory(), 0, t.inventory, 0, inventorySize );
 		System.arraycopy( env.heroFeatures(), 0, t.hero, 0, heroSize );
 		System.arraycopy( env.actionMask(), 0, t.actionMask, 0, t.actionMask.length );
@@ -333,14 +359,32 @@ public class EpisodeCollector {
 	}
 
 
-	private static class Tail {
-		final int step;
-		final Transition transition;
-
-		Tail( int step, Transition transition ){
-			this.step = step;
-			this.transition = transition;
+	private void addTail( int step, Transition transition ){
+		if (tailSize == tailTransitions.length){
+			int capacity = tailTransitions.length * 2;
+			int[] steps = new int[ capacity ];
+			Transition[] transitions = new Transition[ capacity ];
+			for (int i = 0; i < tailSize; i++){
+				int old = (tailHead + i) % tailTransitions.length;
+				steps[ i ] = tailStepRing[ old ];
+				transitions[ i ] = tailTransitions[ old ];
+			}
+			tailStepRing = steps;
+			tailTransitions = transitions;
+			tailHead = 0;
 		}
+		int at = (tailHead + tailSize) % tailTransitions.length;
+		tailStepRing[ at ] = step;
+		tailTransitions[ at ] = transition;
+		tailSize++;
+	}
+
+	private void clearTail(){
+		for (int i = 0; i < tailSize; i++){
+			tailTransitions[ (tailHead + i) % tailTransitions.length ] = null;
+		}
+		tailHead = 0;
+		tailSize = 0;
 	}
 
 	private Transition take(){

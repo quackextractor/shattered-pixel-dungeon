@@ -5,7 +5,7 @@ final class ClRecurrent implements AutoCloseable {
 	private final ClDevice cl;
 	private final Dense[] heads;
 	private final ClParameters params;
-	private final long kForward, kBackward, kBias, kSum, kTranspose, kPack, kUnpack;
+	private final long kForward, kInplaceSlices512, kBackward, kBias, kSum, kTranspose, kPack, kUnpack;
 
 	final int in, s, gates, K;
 
@@ -13,14 +13,20 @@ final class ClRecurrent implements AutoCloseable {
 
 	private int capacityRows, capacityChunks, weightsVersion = -1;
 	private java.nio.FloatBuffer hHost, cHost, hRead, cRead;
-	private long h0, c0, gateBuf, cout, hout, hprev, logits, dLogits, dhHeads, gg;
+	private long h0, c0, gateBuf, trunkAct, cout, hout, hprev, logits, dLogits, dhHeads, gg;
+	private long inplaceIo;
+	private java.nio.FloatBuffer inplaceHost, stateUpload;
 	private float[] logitsHost;
+	private int asyncRows;
+	private float[] asyncFinal;
+	private long asyncEvent;
 
 	ClRecurrent( ClDevice cl, Network net, ClParameters params ){
 		this.cl = cl;
 		this.params = params;
 		this.heads = new Dense[]{ net.actionHead, net.slotHead, net.targetHead, net.valueHead };
 		kForward = cl.kernel( "lstm_forward_fused" );
+		kInplaceSlices512 = cl.kernel( "lstm_heads_inplace_slices_512" );
 		kBackward = cl.kernel( "lstm_backward_fused" );
 		kBias = cl.kernel( "add_bias" );
 		kSum = cl.kernel( "sum_rows" );
@@ -101,6 +107,36 @@ final class ClRecurrent implements AutoCloseable {
 		return logitsHost;
 	}
 
+	void enqueueInference( int rows, float[] state0, long X, float[] finalState, ClEncoder encoder ){
+		reserve( rows, rows );
+		uploadIfChanged();
+		stateUpload.clear().limit( 2 * rows * s );
+		for (int i = 0; i < rows; i++) stateUpload.put( state0, i * 2 * s, s );
+		for (int i = 0; i < rows; i++) stateUpload.put( state0, i * 2 * s + s, s );
+		cl.writeAsync( inplaceIo, stateUpload.flip() );
+		cl.runSized( kInplaceSlices512, rows, 512, inplaceIo, encoder.slicePartialBuffer(), encoder.trunkBias(), W, b, Wh, bh,
+				rows, in, s, K, encoder.lastSlices(), encoder.lastStride() );
+		inplaceHost.clear().limit( 2 * rows * s + rows * K );
+		asyncEvent = cl.readAsyncEvent( inplaceIo, inplaceHost );
+		asyncRows = rows;
+		asyncFinal = finalState;
+	}
+
+	java.nio.FloatBuffer awaitInference(){
+		cl.await( asyncEvent );
+		asyncEvent = 0L;
+		if (asyncFinal != null){
+			for (int i = 0; i < asyncRows; i++){
+				inplaceHost.get( i * s, asyncFinal, i * 2 * s, s );
+				inplaceHost.get( ( asyncRows + i ) * s, asyncFinal, i * 2 * s + s, s );
+			}
+		}
+		java.nio.FloatBuffer logits = inplaceHost.duplicate();
+		logits.position( 2 * asyncRows * s ).limit( 2 * asyncRows * s + asyncRows * K );
+		asyncFinal = null;
+		return logits.slice();
+	}
+
 	void backward( int steps, int chunks, long X, long dX ){
 		int rows = steps * chunks;
 		cl.gemm( dLogits, Wh, dhHeads, rows, s, K, K, 1, 1, K, s, 1 );
@@ -130,7 +166,7 @@ final class ClRecurrent implements AutoCloseable {
 	}
 
 	void reserve( int rows, int chunks ){
-		if (logitsHost == null || logitsHost.length != rows * K) logitsHost = new float[ rows * K ];
+		if (logitsHost == null || logitsHost.length < rows * K) logitsHost = new float[ rows * K ];
 		if (rows <= capacityRows && chunks <= capacityChunks) return;
 		int grownRows = Math.max( rows, capacityRows ), grownChunks = Math.max( chunks, capacityChunks );
 		release();
@@ -142,7 +178,11 @@ final class ClRecurrent implements AutoCloseable {
 		cRead = org.lwjgl.BufferUtils.createFloatBuffer( chunks * s );
 		h0 = cl.floats( (long) chunks * s );
 		c0 = cl.floats( (long) chunks * s );
+		inplaceIo = cl.floats( (long) rows * ( 2L * s + K ) );
+		inplaceHost = org.lwjgl.BufferUtils.createFloatBuffer( rows * ( 2 * s + K ));
+		stateUpload = org.lwjgl.BufferUtils.createFloatBuffer( 2 * chunks * s );
 		gateBuf = cl.floats( (long) rows * gates );
+		trunkAct = cl.floats( (long) rows * in );
 		gg = cl.floats( (long) rows * gates );
 		cout = cl.floats( (long) rows * s );
 		hout = cl.floats( (long) rows * s );
@@ -154,7 +194,7 @@ final class ClRecurrent implements AutoCloseable {
 
 	private void release(){
 		if (capacityRows == 0) return;
-		cl.release( h0, c0, gateBuf, gg, cout, hout, hprev, dhHeads, logits, dLogits );
+		cl.release( h0, c0, gateBuf, trunkAct, gg, cout, hout, hprev, dhHeads, logits, dLogits, inplaceIo );
 		capacityRows = 0;
 	}
 

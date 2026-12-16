@@ -17,7 +17,7 @@ import static com.shatteredpixel.shatteredpixeldungeon.superintelligence.diag.Ga
 
 public class SparseObservationCheck {
 
-	private static final int CHECKS = 2;
+	private static final int CHECKS = 3;
 
 	private static final String[] SEEDS = { "SPARSE-A", "SPARSE-B", "SPARSE-C" };
 
@@ -34,7 +34,7 @@ public class SparseObservationCheck {
 		sparse.grid = new byte[ full.grid.length ];
 		float[] uniform = new float[ Action.size() ];
 
-		int steps = 0, unlisted = 0, packDiffers = 0, nonZero = 0;
+		int steps = 0, unlisted = 0, packDiffers = 0, mirrorDiffers = 0, nonZero = 0;
 		for (String seed : SEEDS){
 			env.reset( seed, HeroClass.values()[ steps % HeroClass.values().length ] );
 			for (int t = 0; t < 400 && env.running(); t++, steps++){
@@ -49,6 +49,7 @@ public class SparseObservationCheck {
 				full.packGrid( grid );
 				sparse.packGrid( grid, env.gridTouched(), env.gridTouchedCount() );
 				if (!Arrays.equals( full.grid, sparse.grid )) packDiffers++;
+				if (!Arrays.equals( full.grid, env.gridPacked() )) mirrorDiffers++;
 				int action = Policy.sample( uniform, env.actionMask(), rng );
 				int secondary = env.mode() == EnvMode.TARGETING ? 0 : rng.nextInt( Math.max( 1, config.maxSlots ));
 				env.step( Action.fromIndex( action ), secondary );
@@ -60,6 +61,8 @@ public class SparseObservationCheck {
 		else System.out.println( "  all " + nonZero + " nonzero cells over " + steps + " steps are listed, so a listed clear equals a full one" );
 		if (packDiffers > 0) fail( packDiffers + " of " + steps + " steps packed differently from the touched list than from the full grid" );
 		else System.out.println( "  the sparse pack equals the full pack on all " + steps + " steps" );
+		if (mirrorDiffers > 0) fail( mirrorDiffers + " of " + steps + " steps had an encoder packed mirror different from the full pack" );
+		else System.out.println( "  the encoder packed mirror equals the full pack on all " + steps + " steps" );
 
 		System.exit( GateReport.report( "sparse observation", CHECKS ));
 	}

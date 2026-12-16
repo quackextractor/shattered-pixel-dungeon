@@ -6,17 +6,86 @@ public class Transition {
 	public int gridCells;
 	private static final boolean[] FRACTIONAL = GridChannel.fractionalPlanes();
 	private static float[] zeros = new float[ 0 ];
+	private static volatile Layout cachedLayout;
+	private static final class Layout {
+		final int cells, area, bits;
+		final byte[] planeOf;
+		final int[] planeStart, levelAt;
+		Layout( int cells ){
+			this.cells = cells;
+			this.area = planeArea( cells );
+			this.bits = bitBytes( cells );
+			this.planeOf = new byte[ cells ];
+			this.planeStart = new int[ FRACTIONAL.length ];
+			this.levelAt = new int[ FRACTIONAL.length ];
+			int at = bits;
+			for (int plane = 0; plane < FRACTIONAL.length; plane++){
+				planeStart[ plane ] = plane * area;
+				levelAt[ plane ] = FRACTIONAL[ plane ] ? at : -1;
+				if (FRACTIONAL[ plane ]) at += area;
+				int start = plane * area;
+				int end = Math.min( cells, start + area );
+				for (int i = start; i < end; i++) planeOf[ i ] = (byte) plane;
+			}
+		}
+	}
+	private static Layout layout( int cells ){
+		Layout l = cachedLayout;
+		if (l != null && l.cells == cells) return l;
+		synchronized (Transition.class){
+			l = cachedLayout;
+			if (l == null || l.cells != cells){
+				l = new Layout( cells );
+				cachedLayout = l;
+			}
+			return l;
+		}
+	}
+	private byte[] dirtyGrid;
+	private int[] dirty = new int[ 0 ];
+	private int dirtyCount;
+
+	private void beginPack(){
+		if (dirtyGrid != grid){
+			dirtyGrid = grid;
+			dirtyCount = 0;
+			java.util.Arrays.fill( grid, (byte) 0 );
+			return;
+		}
+		for (int k = 0; k < dirtyCount; k++) grid[ dirty[ k ] ] = 0;
+		dirtyCount = 0;
+	}
+
+	private void noteDirty( int index ){
+		if (dirtyCount == dirty.length){
+			dirty = java.util.Arrays.copyOf( dirty, Math.max( 64, dirty.length * 2 ) );
+		}
+		dirty[ dirtyCount++ ] = index;
+	}
+	public void copyPacked( byte[] src ){
+		int n = Math.min( src.length, grid.length );
+		System.arraycopy( src, 0, grid, 0, n );
+		if (n < grid.length) java.util.Arrays.fill( grid, n, grid.length, (byte) 0 );
+		dirtyGrid = null;
+		dirtyCount = 0;
+	}
 	public void packGrid( float[] src ){
-		java.util.Arrays.fill( grid, (byte) 0 );
+		Layout l = layout( gridCells );
+		beginPack();
 		int n = Math.min( src.length, gridCells );
-		int area = planeArea( gridCells );
-		int levels = bitBytes( gridCells );
 		for (int plane = 0; plane < FRACTIONAL.length; plane++){
-			int start = plane * area;
-			int end = Math.min( n, start + area );
+			int start = l.planeStart[ plane ];
+			int end = Math.min( n, start + l.area );
 			if (FRACTIONAL[ plane ]){
-				for (int i = start; i < end; i++) grid[ levels + i - start ] = (byte) GridChannel.level( src[ i ] );
-				levels += area;
+				int out = l.levelAt[ plane ] - start;
+				for (int i = start; i < end; i++){
+					byte v = (byte) GridChannel.level( src[ i ] );
+					if (v != 0){
+						int at = out + i;
+						if (grid[ at ] == 0) noteDirty( at );
+						grid[ at ] = v;
+					}
+				}
 				continue;
 			}
 			if (zeros.length < end - start) zeros = new float[ end - start ];
@@ -25,36 +94,37 @@ public class Transition {
 				if (skip < 0) break;
 				i += skip;
 				if (src[ i ] <= 0.5f ) continue;
-				grid[ i >>> 3 ] |= (byte) (1 << ( i & 7 ));
+				int at = i >>> 3;
+				if (grid[ at ] == 0) noteDirty( at );
+				grid[ at ] |= (byte) (1 << ( i & 7 ));
 			}
 		}
 	}
 	public void packGrid( float[] src, int[] touched, int count ){
-		java.util.Arrays.fill( grid, (byte) 0 );
+		Layout l = layout( gridCells );
+		beginPack();
 		int n = Math.min( src.length, gridCells );
-		int area = planeArea( gridCells );
-		int bits = bitBytes( gridCells );
-		int[] levelAt = levelOffsets( area, bits );
+		byte[] planeOf = l.planeOf;
+		int[] planeStart = l.planeStart;
+		int[] levelAt = l.levelAt;
 		for (int k = 0; k < count; k++){
 			int i = touched[ k ];
 			if (i >= n) continue;
-			int plane = i / area;
-			if (levelAt[ plane ] >= 0){
-				grid[ levelAt[ plane ] + i - plane * area ] = (byte) GridChannel.level( src[ i ] );
+			int plane = planeOf[ i ] & 0xFF;
+			int level = levelAt[ plane ];
+			if (level >= 0){
+				byte v = (byte) GridChannel.level( src[ i ] );
+				if (v != 0){
+					int at = level + i - planeStart[ plane ];
+					if (grid[ at ] == 0) noteDirty( at );
+					grid[ at ] = v;
+				}
 			} else if (src[ i ] > 0.5f){
-				grid[ i >>> 3 ] |= (byte) (1 << ( i & 7 ));
+				int at = i >>> 3;
+				if (grid[ at ] == 0) noteDirty( at );
+				grid[ at ] |= (byte) (1 << ( i & 7 ));
 			}
 		}
-	}
-
-	private static int[] levelOffsets( int area, int bits ){
-		int[] out = new int[ FRACTIONAL.length ];
-		int at = bits;
-		for (int plane = 0; plane < FRACTIONAL.length; plane++){
-			out[ plane ] = FRACTIONAL[ plane ] ? at : -1;
-			if (FRACTIONAL[ plane ]) at += area;
-		}
-		return out;
 	}
 
 	public void unpackGrid( float[] dst ){
@@ -120,7 +190,13 @@ public class Transition {
 		Transition t = POOL.poll();
 		if (t == null) t = new Transition();
 		t.gridCells = gridSize;
-		t.grid    = fit( t.grid,    packedGridBytes( gridSize ) );
+		int gridBytes = packedGridBytes( gridSize );
+		if (t.grid == null || t.grid.length != gridBytes){
+			t.grid = new byte[ gridBytes ];
+			t.dirtyGrid = t.grid;
+			t.dirtyCount = 0;
+			t.dirty = new int[ 0 ];
+		}
 		t.inventory = fit( t.inventory, inventorySize );
 		t.hero    = fit( t.hero,    heroSize );
 		t.actionMask = fit( t.actionMask, actionCount );

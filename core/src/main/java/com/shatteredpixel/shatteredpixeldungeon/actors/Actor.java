@@ -157,6 +157,7 @@ public abstract class Actor implements Bundlable {
 \t */
 	private static LinkedHashSet<Actor> all = new LinkedHashSet<>();
 	private static LinkedHashSet<Char> chars = new LinkedHashSet<>();
+	private static Char[] charsCache;
 	private static volatile Actor current;
 
 	private static SparseArray<Actor> ids = new SparseArray<>();
@@ -200,6 +201,7 @@ public abstract class Actor implements Bundlable {
 
 		all.clear();
 		chars.clear();
+		charsCache = null;
 
 		ids.clear();
 	}
@@ -443,6 +445,7 @@ public abstract class Actor implements Bundlable {
 		if (actor instanceof Char) {
 			Char ch = (Char)actor;
 			chars.add( ch );
+			charsCache = null;
 			for (Buff buff : ch.buffs()) {
 				add(buff);
 			}
@@ -453,7 +456,7 @@ public abstract class Actor implements Bundlable {
 		
 		if (actor != null) {
 			all.remove( actor );
-			chars.remove( actor );
+			if (chars.remove( actor )) charsCache = null;
 			actor.onRemove();
 
 			if (actor.id > 0) {
@@ -488,4 +491,19 @@ public abstract class Actor implements Bundlable {
 	}
 
 	public static synchronized LinkedHashSet<Char> chars() { return new LinkedHashSet<>(chars); }
+
+	private static Char[] charsCache(){
+		if (charsCache == null) charsCache = chars.toArray(new Char[0]);
+		return charsCache;
+	}
+
+	public static synchronized Char[] charsSnapshot() { return charsCache().clone(); }
+
+	public static synchronized int charsInto( Char[] out ) {
+		Char[] cache = charsCache();
+		int n = cache.length;
+		if (out == null || out.length < n) return -n;
+		System.arraycopy( cache, 0, out, 0, n );
+		return n;
+	}
 }

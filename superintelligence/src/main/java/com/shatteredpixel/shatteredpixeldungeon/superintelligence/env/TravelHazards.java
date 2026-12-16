@@ -10,7 +10,7 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.special.SentryRoom;
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.special.ToxicGasRoom;
 import com.watabou.utils.PathFinder;
 
-import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Set;
 
 final class TravelHazards {
@@ -19,19 +19,29 @@ final class TravelHazards {
 
 	private static Level piranhaLevel;
 	private static boolean[] piranhaWater;
+	private static int[] floodQueue = new int[ 0 ];
 
 	private TravelHazards(){}
 
 	static boolean[] cells( Level level ){
 		if (Travel.rules < 1) return new boolean[ level.length() ];
-		boolean[] out = piranhaLevel == level ? piranhaWater.clone() : new boolean[ level.length() ];
+		boolean[] out = new boolean[ level.length() ];
+		fill( level, out );
+		return out;
+	}
+
+	static void fill( Level level, boolean[] out ){
+		Arrays.fill( out, false );
+		if (Travel.rules < 1) return;
+		if (piranhaLevel == level && piranhaWater != null && piranhaWater.length == out.length){
+			System.arraycopy( piranhaWater, 0, out, 0, out.length );
+		}
 		floodPiranhaWater( level, out );
 		if (level instanceof RegularLevel){
 			for (Room room : ((RegularLevel) level).rooms()){
 				if (ROOMS.contains( room.getClass() ) && seenInside( level, room )) mark( level, room, out );
 			}
 		}
-		return out;
 	}
 
 	static void remember( Level level ){
@@ -56,13 +66,14 @@ final class TravelHazards {
 	}
 
 	private static void floodPiranhaWater( Level level, boolean[] out ){
+		if (floodQueue.length < out.length) floodQueue = new int[ out.length ];
 		for (Mob mob : level.mobs){
 			if (!(mob instanceof Piranha) || !level.heroFOV[ mob.pos ] || out[ mob.pos ]) continue;
-			ArrayDeque< Integer > open = new ArrayDeque<>();
-			open.add( mob.pos );
+			int head = 0, tail = 0;
+			floodQueue[ tail++ ] = mob.pos;
 			out[ mob.pos ] = true;
-			while (!open.isEmpty()){
-				int cell = open.poll();
+			while (head < tail){
+				int cell = floodQueue[ head++ ];
 				for (int d : PathFinder.NEIGHBOURS8){
 					int n = cell + d;
 					if (n < 0 || n >= out.length || out[ n ]) continue;
@@ -71,7 +82,7 @@ final class TravelHazards {
 						continue;
 					}
 					out[ n ] = true;
-					open.add( n );
+					floodQueue[ tail++ ] = n;
 				}
 			}
 		}

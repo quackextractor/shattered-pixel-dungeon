@@ -37,6 +37,7 @@ public class RewardModel {
 	private com.shatteredpixel.shatteredpixeldungeon.levels.Level prevLevelMap;
 	private final int[] prevLoot = new int[ LOOT_KINDS ];
 	private final int[] prevHeapLoot = new int[ LOOT_KINDS ];
+	private int summaryCarried, summaryIdentified, summaryCursed;
 	private int deepestPaid = 0;
 	private boolean lastStepAdvancedClock = true;
 	private final java.util.Map<Integer, java.util.BitSet> stoodOn = new java.util.HashMap<>();
@@ -75,7 +76,8 @@ public class RewardModel {
 			return ledger.flushTurn();
 		}
 		int depth = Dungeon.depth;
-		if (depth != prevDepth || Dungeon.branch != prevBranch){
+		int branch = Dungeon.branch;
+		if (depth != prevDepth || branch != prevBranch){
 			if (depth > prevDepth && depth > deepestPaid){
 				deepestPaid = depth;
 				ledger.add( RewardTerm.DEPTH_ADVANCE, config.depthReward, false );
@@ -117,14 +119,15 @@ public class RewardModel {
 		} else if (gold < prevGold){
 			ledger.add( RewardTerm.GOLD_LOST, -config.goldReward * config.goldLostFactor * (prevGold - gold), false );
 		}
-		float carried = inventoryValue() + lootChange( hero );
+		float invValue = summarizeInventory( hero, lootNow );
+		float carried = invValue + lootChange( hero );
 		if (carried > prevItemValue){
 			ledger.add( RewardTerm.ITEM_PICKUP, carried - prevItemValue, false );
 		} else if (carried < prevItemValue){
 			ledger.add( RewardTerm.ITEM_DROPPED, carried - prevItemValue, false );
 		}
-		int stillCarried = countCarried();
-		int identified = countIdentified();
+		int stillCarried = summaryCarried;
+		int identified = summaryIdentified;
 		if (identified > prevIdentified && stillCarried == prevCarried){
 			ledger.add( RewardTerm.IDENTIFIED, config.identifiedReward * (identified - prevIdentified), false );
 		}
@@ -148,12 +151,12 @@ public class RewardModel {
 		if (cursedEquipped > prevCursedEquipped){
 			ledger.add( RewardTerm.CURSE_EQUIPPED, config.curseEquippedPenalty * (cursedEquipped - prevCursedEquipped), false );
 		}
-		int cursedCarried = countCursedCarried();
+		int cursedCarried = summaryCursed;
 		if (cursedCarried < prevCursedCarried && stillCarried == prevCarried){
 			ledger.add( RewardTerm.CURSE_REMOVED,
 					config.curseRemovedReward * (prevCursedCarried - cursedCarried), false );
 		}
-		int overStrong = countEquippedOverStrength();
+		int overStrong = countEquippedOverStrength( strength );
 		if (overStrong > prevEquippedOverStrength){
 			ledger.add( RewardTerm.EQUIP_TOO_STRONG,
 					config.equipTooStrongPenalty * (overStrong - prevEquippedOverStrength), false );
@@ -170,7 +173,7 @@ public class RewardModel {
 		if (meals > prevMeals && prevHunger < Hunger.HUNGRY){
 			ledger.add( RewardTerm.EATEN_EARLY, config.eatenEarlyPenalty * (Hunger.HUNGRY - prevHunger), false );
 		}
-		java.util.BitSet floor = stoodOn.computeIfAbsent( depth * 64 + Dungeon.branch, k -> new java.util.BitSet() );
+		java.util.BitSet floor = stoodOn.computeIfAbsent( depth * 64 + branch, k -> new java.util.BitSet() );
 		if (!floor.get( hero.pos )){
 			floor.set( hero.pos );
 			ledger.add( RewardTerm.VISIT, config.visitReward, false );
@@ -188,13 +191,40 @@ public class RewardModel {
 		if (tookAction) ledger.countTurn();
 		ledger.add( RewardTerm.STAIR_POTENTIAL,
 				config.stairPotentialWeight * stairShaping( hero ), false );
+		float hunger = hungerLevel( hero );
 		double reward = ledger.flushTurn();
-		snapshot();
+		prevHp = hero.HP;
+		prevMaxHp = hero.HT;
+		prevLevel = hero.lvl;
+		prevExp = hero.exp;
+		prevGold = gold;
+		prevStrength = strength;
+		prevDepth = depth;
+		prevLevelMap = Dungeon.level;
+		prevBranch = branch;
+		prevItemValue = invValue;
+		System.arraycopy( lootNow, 0, prevLoot, 0, LOOT_KINDS );
+		System.arraycopy( heapNow, 0, prevHeapLoot, 0, LOOT_KINDS );
+		prevIdentified = identified;
+		prevCursedEquipped = cursedEquipped;
+		prevCarried = stillCarried;
+		prevCursedCarried = cursedCarried;
+		prevEquippedOverStrength = overStrong;
+		prevDebuffCount = debuffs;
+		prevHunger = hunger;
+		prevMeals = meals;
+		prevKills = kills;
+		prevCrafted = crafted;
+		prevHeroPos = hero.pos;
+		prevSneaks = sneaks;
+		prevTalentsSpent = talents;
+		prevEngineTime = Actor.now();
+		snapshotValid = true;
 		return reward;
 	}
 	private void payBossDamage(){
 		for (com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob mob : Dungeon.level.mobs){
-			if (!mob.properties().contains( com.shatteredpixel.shatteredpixeldungeon.actors.Char.Property.BOSS )) continue;
+			if (!mob.hasProperty( com.shatteredpixel.shatteredpixeldungeon.actors.Char.Property.BOSS )) continue;
 			int low = bossLowest.computeIfAbsent( mob, m -> m.HT );
 			if (mob.HP < low){
 				ledger.add( RewardTerm.BOSS_DAMAGE, config.bossDamageReward * (low - mob.HP), false );
@@ -262,14 +292,13 @@ public class RewardModel {
 		prevDepth = Dungeon.depth;
 		prevLevelMap = Dungeon.level;
 		prevBranch = Dungeon.branch;
-		prevItemValue = inventoryValue();
-		countLoot( hero, prevLoot );
+		prevItemValue = summarizeInventory( hero, prevLoot );
 		countHeapLoot( prevHeapLoot );
-		prevIdentified = countIdentified();
+		prevIdentified = summaryIdentified;
 		prevCursedEquipped = countCursedEquipped();
-		prevCarried = countCarried();
-		prevCursedCarried = countCursedCarried();
-		prevEquippedOverStrength = countEquippedOverStrength();
+		prevCarried = summaryCarried;
+		prevCursedCarried = summaryCursed;
+		prevEquippedOverStrength = countEquippedOverStrength( hero.STR() );
 		prevDebuffCount = countDebuffs();
 		prevHunger = hungerLevel( hero );
 		prevMeals = Statistics.foodEaten;
@@ -302,12 +331,31 @@ public class RewardModel {
 		return -1;
 	}
 
-	private static void countLoot( Hero hero, int[] out ){
+	private float summarizeItem( Item item, int[] out ){
+		if (item == null) return 0f;
+		summaryCarried++;
+		if (item.isIdentified()) summaryIdentified++;
+		if (item.cursed && item.cursedKnown) summaryCursed++;
+		int kind = lootKind( item );
+		if (kind >= 0) out[ kind ] += item.quantity();
+		return itemValue( config, item );
+	}
+
+	private float summarizeInventory( Hero hero, int[] out ){
 		java.util.Arrays.fill( out, 0 );
-		for (Item item : hero.belongings){
-			int kind = item == null ? -1 : lootKind( item );
-			if (kind >= 0) out[ kind ] += item.quantity();
-		}
+		summaryCarried = 0;
+		summaryIdentified = 0;
+		summaryCursed = 0;
+		Belongings b = hero.belongings;
+		float value = summarizeItem( b.weapon, out );
+		value += summarizeItem( b.armor, out );
+		value += summarizeItem( b.artifact, out );
+		value += summarizeItem( b.misc, out );
+		value += summarizeItem( b.ring, out );
+		value += summarizeItem( b.secondWep, out );
+		java.util.ArrayList<Item> backpack = b.backpack.items;
+		for (int i = 0; i < backpack.size(); i++) value += summarizeItem( backpack.get( i ), out );
+		return value;
 	}
 
 	private float lootValue( int kind ){
@@ -322,35 +370,29 @@ public class RewardModel {
 	private static void countHeapLoot( int[] out ){
 		java.util.Arrays.fill( out, 0 );
 		for (com.shatteredpixel.shatteredpixeldungeon.items.Heap heap : Dungeon.level.heaps.values()){
-			for (Item item : heap.items){
+			java.util.List<Item> items = heap.items;
+			for (int i = 0; i < items.size(); i++){
+				Item item = items.get( i );
 				int kind = lootKind( item );
 				if (kind >= 0) out[ kind ] += item.quantity();
 			}
 		}
 	}
 
+	private final int[] lootNow = new int[ LOOT_KINDS ];
+	private final int[] heapNow = new int[ LOOT_KINDS ];
 	private float lootChange( Hero hero ){
-		int[] now = new int[ LOOT_KINDS ];
-		countLoot( hero, now );
-		int[] onFloor = new int[ LOOT_KINDS ];
-		countHeapLoot( onFloor );
+		countHeapLoot( heapNow );
 		boolean sameFloor = Dungeon.level == prevLevelMap;
 		float change = 0f;
 		for (int kind = 0; kind < LOOT_KINDS; kind++){
-			int gained = now[ kind ] - prevLoot[ kind ];
+			int gained = lootNow[ kind ] - prevLoot[ kind ];
 			if (gained > 0) change += lootValue( kind ) * gained;
-			else if (gained < 0 && sameFloor) change -= lootValue( kind ) * Math.min( -gained, Math.max( 0, onFloor[ kind ] - prevHeapLoot[ kind ] ));
+			else if (gained < 0 && sameFloor) change -= lootValue( kind ) * Math.min( -gained, Math.max( 0, heapNow[ kind ] - prevHeapLoot[ kind ] ));
 		}
 		return change;
 	}
 
-	private float inventoryValue(){
-		float value = 0f;
-		for (Item item : Dungeon.hero.belongings){
-			if (item != null) value += itemValue( config, item );
-		}
-		return value;
-	}
 	private static float itemValue( EnvConfig config, Item item ){
 		if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.bags.Bag){
 			return config.itemValueBag;
@@ -362,78 +404,48 @@ public class RewardModel {
 		}
 		return config.itemValueOther;
 	}
-	private int countIdentified(){
-		int n = 0;
-		for (Item item : Dungeon.hero.belongings){
-			if (item != null && item.isIdentified()) n++;
-		}
-		return n;
+	private static int cursedCount( Item item ){
+		return item != null && item.cursed && item.cursedKnown ? 1 : 0;
 	}
 	private int countCursedEquipped(){
 		Belongings b = Dungeon.hero.belongings;
-		int n = 0;
-		Item[] worn = { b.weapon(), b.armor(), b.artifact(), b.misc(), b.ring(), b.secondWep() };
-		for (Item item : worn){
-			if (item != null && item.cursed && item.cursedKnown) n++;
-		}
-		return n;
+		return cursedCount( b.weapon() ) + cursedCount( b.armor() ) + cursedCount( b.artifact() )
+				+ cursedCount( b.misc() ) + cursedCount( b.ring() ) + cursedCount( b.secondWep() );
 	}
-	private int countCarried(){
-		int n = 0;
-		for (Item item : Dungeon.hero.belongings){
-			if (item != null) n++;
+	private static int overStrength( Item item, int strength ){
+		int required;
+		if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor){
+			required = ((com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor) item).STRReq();
+		} else if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon){
+			required = ((com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon) item).STRReq();
+		} else {
+			return 0;
 		}
-		return n;
+		return required > strength ? 1 : 0;
 	}
-	private int countCursedCarried(){
-		int n = 0;
-		for (Item item : Dungeon.hero.belongings){
-			if (item != null && item.cursed && item.cursedKnown) n++;
-		}
-		return n;
-	}
-	private int countEquippedOverStrength(){
-		Hero hero = Dungeon.hero;
-		if (hero == null) return 0;
-		Belongings b = hero.belongings;
-		Item[] worn = { b.weapon(), b.armor(), b.artifact(), b.misc(), b.ring() };
-		int n = 0;
-		for (Item item : worn){
-			int required;
-			if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor){
-				required = ((com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor) item).STRReq();
-			} else if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon){
-				required = ((com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon) item).STRReq();
-			} else {
-				continue;
-			}
-			if (required > hero.STR()) n++;
-		}
-		return n;
+	private int countEquippedOverStrength( int strength ){
+		Belongings b = Dungeon.hero.belongings;
+		return overStrength( b.weapon(), strength ) + overStrength( b.armor(), strength )
+				+ overStrength( b.artifact(), strength ) + overStrength( b.misc(), strength )
+				+ overStrength( b.ring(), strength );
 	}
 	private int countDebuffs(){
 		Hero hero = Dungeon.hero;
 		int n = 0;
-		for (Buff buff : hero.buffs()){
+		for (Buff buff : hero.buffsView()){
 			if (isDebuff( buff )) n++;
 		}
 		return n;
 	}
-	private static final Class<?>[] DEBUFF_TYPES = {
-			com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Poison.class,
-			com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bleeding.class,
-			com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Burning.class,
-			com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Corrosion.class,
-			com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Chill.class,
-			com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Blindness.class,
-			com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Doom.class,
-			com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Roots.class,
-	};
 	private boolean isDebuff( Buff buff ){
-		for (Class<?> type : DEBUFF_TYPES){
-			if (type.isInstance( buff )) return true;
-		}
-		return false;
+		return buff instanceof com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Poison
+				|| buff instanceof com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bleeding
+				|| buff instanceof com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Burning
+				|| buff instanceof com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Corrosion
+				|| buff instanceof com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Chill
+				|| buff instanceof com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Blindness
+				|| buff instanceof com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Doom
+				|| buff instanceof com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Roots;
 	}
 	private int kills(){
 		return Statistics.enemiesSlain;

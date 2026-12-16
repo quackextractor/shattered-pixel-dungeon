@@ -110,7 +110,10 @@ public class LevelTransition extends Rect implements Bundlable {
 	}
 
 	public boolean inside(int cell){
-		return inside(new Point(Dungeon.level.cellToPoint(cell)));
+		int w = Dungeon.level.width();
+		int x = cell % w;
+		int y = cell / w;
+		return x >= left && x <= right && y >= top && y <= bottom;
 	}
 
 	public Point center() {

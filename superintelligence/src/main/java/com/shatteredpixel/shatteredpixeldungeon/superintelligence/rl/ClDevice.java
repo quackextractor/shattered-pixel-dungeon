@@ -32,7 +32,7 @@ final class ClDevice implements AutoCloseable {
 	private final PointerBuffer local = BufferUtils.createPointerBuffer( 1 );
 
 	private final List< Long > kernels = new ArrayList<>();
-	private long gemm;
+	private long gemm, gemmSmall, gemmTiny;
 	private final java.util.HashMap< Long, String > names = new java.util.HashMap<>();
 	private final PointerBuffer event = BufferUtils.createPointerBuffer( 1 );
 	private final java.nio.LongBuffer tick = BufferUtils.createLongBuffer( 1 );
@@ -139,6 +139,24 @@ final class ClDevice implements AutoCloseable {
 		return slices;
 	}
 
+	int gemmSmall( long a, long b, long c, int M, int N, int K, int sAi, int sAk, int sBk, int sBj, int sCi, int slices ){
+		if (gemmSmall == 0L) gemmSmall = kernel( "gemm_small" );
+		int tilesM = ( M + 15 ) / 16, tilesN = ( N + 63 ) / 64;
+		int kSlice = ( ( K + slices - 1 ) / slices + 15 ) / 16 * 16;
+		slices = ( K + kSlice - 1 ) / kSlice;
+		runSized( gemmSmall, (long) slices * tilesM * tilesN, 256, a, b, c, M, N, K, sAi, sAk, sBk, sBj, sCi, kSlice,
+				tilesM, tilesN, M * sCi, 0, 0, 0 );
+		return slices;
+	}
+
+	void gemmTiny( long a, long b, long c, int M, int N, int K, int sAi, int sAk, int sBk, int sBj, int sCi, long bias,
+			boolean addBias ){
+		if (gemmTiny == 0L) gemmTiny = kernel( "gemm_tiny" );
+		int tilesM = ( M + 15 ) / 16, tilesN = ( N + 7 ) / 8;
+		runSized( gemmTiny, (long) tilesM * tilesN, 128, a, b, c, M, N, K, sAi, sAk, sBk, sBj, sCi, bias,
+				addBias ? 1 : 0, tilesM, tilesN );
+	}
+
 	void copy( long src, int srcOffFloats, long dst, int dstOffFloats, int floats ){
 		if (floats <= 0) return;
 		check( clEnqueueCopyBuffer( queue, src, dst, 4L * srcOffFloats, 4L * dstOffFloats, 4L * floats, null, null ), "copy" );
@@ -221,6 +239,22 @@ final class ClDevice implements AutoCloseable {
 
 	void readAsync( long buffer, int offsetFloats, FloatBuffer into ){
 		check( clEnqueueReadBuffer( queue, buffer, false, 4L * offsetFloats, into, null, null ), "read" );
+	}
+
+	long readAsyncEvent( long buffer, FloatBuffer into ){
+		try (MemoryStack stack = MemoryStack.stackPush()){
+			PointerBuffer completion = stack.mallocPointer( 1 );
+			check( clEnqueueReadBuffer( queue, buffer, false, 0L, into, null, completion ), "read" );
+			return completion.get( 0 );
+		}
+	}
+
+	void await( long completion ){
+		try (MemoryStack stack = MemoryStack.stackPush()){
+			PointerBuffer list = stack.mallocPointer( 1 ).put( 0, completion );
+			check( clWaitForEvents( list ), "wait" );
+		}
+		clReleaseEvent( completion );
 	}
 
 	void read( long buffer, float[] into ){

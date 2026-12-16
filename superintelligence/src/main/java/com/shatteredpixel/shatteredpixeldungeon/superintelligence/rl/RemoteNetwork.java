@@ -36,6 +36,17 @@ public final class RemoteNetwork implements PolicyNetwork {
 		send( inventory, heroFeatures );
 	}
 
+	@Override
+	public void forwardPacked( byte[] packed, float[] grid, int[] touched, int touchedCount,
+			float[] inventory, float[] heroFeatures ){
+		server.forward( slot, packed, inventory, heroFeatures, out );
+		System.arraycopy( out, 0, action, 0, action.length );
+		System.arraycopy( out, action.length, slots, 0, slots.length );
+		System.arraycopy( out, action.length + slots.length, targets, 0, targets.length );
+	}
+
+	@Override public boolean packedOnly(){ return true; }
+
 	private void send( float[] inventory, float[] heroFeatures ){
 		server.forward( slot, packer.grid, inventory, heroFeatures, out );
 		System.arraycopy( out, 0, action, 0, action.length );

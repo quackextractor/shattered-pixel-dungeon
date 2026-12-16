@@ -34,7 +34,9 @@ final class ClassKit {
 		if (!(hero.belongings.weapon() instanceof MagesStaff)) return null;
 		Wand wand = ((MagesStaff) hero.belongings.weapon()).wand();
 		if (wand == null || wand.curCharges <= 0) return null;
-		for (Mob mob : hero.getVisibleEnemies()){
+		int count = hero.visibleEnemies();
+		for (int i = 0; i < count; i++){
+			Mob mob = hero.visibleEnemy( i );
 			if (mob.isAlive() && Dungeon.level.adjacent( mob.pos, hero.pos ) && !Tactics.leftAlone( mob )) return mob;
 		}
 		return null;

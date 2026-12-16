@@ -95,7 +95,7 @@ public final class Tactics {
 		Level level = Dungeon.level;
 		int hero = Dungeon.hero.pos;
 		if (Notes.keyCount( new IronKey( Dungeon.depth )) <= 0) return null;
-		boolean[] walk = Travel.passThrough( level );
+		boolean[] walk = Travel.passThroughView( level );
 		PathFinder.buildDistanceMap( hero, walk );
 		int[] steps = PathFinder.distance.clone();
 		int beside = -1, door = -1;
@@ -116,7 +116,10 @@ public final class Tactics {
 
 	static Mob guardian( Mob mob ){
 		if (!(mob instanceof Necromancer.NecroSkeleton)) return null;
-		for (Mob other : Dungeon.hero.getVisibleEnemies()){
+		Hero hero = Dungeon.hero;
+		int count = hero.visibleEnemies();
+		for (int i = 0; i < count; i++){
+			Mob other = hero.visibleEnemy( i );
 			if (other.isAlive() && other instanceof Necromancer) return other;
 		}
 		return null;
@@ -140,7 +143,9 @@ public final class Tactics {
 	static Action strike( float[] mask ){
 		Hero hero = Dungeon.hero;
 		Mob guardian = null, foe = null, skeleton = null, seek = null;
-		for (Mob mob : hero.getVisibleEnemies()){
+		int visible = hero.visibleEnemies();
+		for (int i = 0; i < visible; i++){
+			Mob mob = hero.visibleEnemy( i );
 			if (!mob.isAlive() || leftAlone( mob )) continue;
 			Mob ward = guardian( mob );
 			if (ward != null){
@@ -216,7 +221,10 @@ public final class Tactics {
 
 	private static List< Mob > hunters(){
 		List< Mob > found = new ArrayList<>();
-		for (Mob mob : Dungeon.hero.getVisibleEnemies()){
+		Hero hero = Dungeon.hero;
+		int count = hero.visibleEnemies();
+		for (int i = 0; i < count; i++){
+			Mob mob = hero.visibleEnemy( i );
 			if (mob.isAlive() && mob.state == mob.HUNTING) found.add( mob );
 		}
 		return found;
@@ -286,7 +294,10 @@ public final class Tactics {
 	}
 
 	private static Goo goo(){
-		for (Mob mob : Dungeon.hero.getVisibleEnemies()){
+		Hero hero = Dungeon.hero;
+		int count = hero.visibleEnemies();
+		for (int i = 0; i < count; i++){
+			Mob mob = hero.visibleEnemy( i );
 			if (mob instanceof Goo && mob.isAlive() && mob.state == mob.HUNTING) return (Goo) mob;
 		}
 		return null;
@@ -383,7 +394,9 @@ public final class Tactics {
 			Action dodge = fightGoo( mask, hero, level, boss );
 			if (dodge != null) return dodge;
 		}
-		for (Mob mob : Dungeon.hero.getVisibleEnemies()){
+		int visible = hero.visibleEnemies();
+		for (int i = 0; i < visible; i++){
+			Mob mob = hero.visibleEnemy( i );
 			if (mob.isAlive() && level.adjacent( mob.pos, hero.pos ) && mob.surprisedBy( hero )
 					&& !leftAlone( mob ) && guardian( mob ) == null){
 				Action hit = DescentBot.toward( mask, hero.pos, mob.pos );

@@ -24,7 +24,7 @@ public class WindowBridge {
 	public static boolean open(){
 		if (GameScene.answerableSelector() != null) return false;
 		Window w = window();
-		return w instanceof WndOptions || w instanceof WndUpgrade || !buttons( w ).isEmpty();
+		return w instanceof WndOptions || w instanceof WndUpgrade || !collectButtons( w, scratch()).isEmpty();
 	}
 
 	private static final java.util.Set< String > CHOICE_WINDOWS = java.util.Set.of( "WndSadGhost", "WndWandmaker", "WndImpOld",
@@ -50,10 +50,22 @@ public class WindowBridge {
 		return false;
 	}
 
-	private static java.util.List< com.shatteredpixel.shatteredpixeldungeon.ui.Button > buttons( Window w ){
-		java.util.List< com.shatteredpixel.shatteredpixeldungeon.ui.Button > buttons = new java.util.ArrayList<>();
+	private static final ThreadLocal< java.util.ArrayList< com.shatteredpixel.shatteredpixeldungeon.ui.Button > > SCRATCH =
+			ThreadLocal.withInitial( java.util.ArrayList::new );
+
+	private static java.util.ArrayList< com.shatteredpixel.shatteredpixeldungeon.ui.Button > scratch(){
+		java.util.ArrayList< com.shatteredpixel.shatteredpixeldungeon.ui.Button > out = SCRATCH.get();
+		out.clear();
+		return out;
+	}
+
+	private static java.util.ArrayList< com.shatteredpixel.shatteredpixeldungeon.ui.Button > collectButtons( Window w,
+			java.util.ArrayList< com.shatteredpixel.shatteredpixeldungeon.ui.Button > buttons ){
 		if (w == null || w instanceof WndOptions || !(w instanceof WndTradeItem || choice( w ))) return buttons;
-		for (com.watabou.noosa.Gizmo g : w.living( com.watabou.noosa.Gizmo.class )){
+		int n = w.memberCount();
+		for (int i = 0; i < n; i++){
+			com.watabou.noosa.Gizmo g = w.memberAt( i );
+			if (g == null || !g.alive) continue;
 			if (g instanceof RedButton && ((RedButton) g).active && g.visible) buttons.add( (RedButton) g );
 			if (g instanceof com.shatteredpixel.shatteredpixeldungeon.ui.ItemButton && g.visible && g.active
 					&& ((com.shatteredpixel.shatteredpixeldungeon.ui.ItemButton) g).item() != null){
@@ -64,8 +76,12 @@ public class WindowBridge {
 		return buttons;
 	}
 
-	private static void nestedButtons( com.watabou.noosa.Group group, java.util.List< com.shatteredpixel.shatteredpixeldungeon.ui.Button > buttons, boolean icons ){
-		for (com.watabou.noosa.Gizmo g : group.living( com.watabou.noosa.Gizmo.class )){
+	private static void nestedButtons( com.watabou.noosa.Group group,
+			java.util.ArrayList< com.shatteredpixel.shatteredpixeldungeon.ui.Button > buttons, boolean icons ){
+		int n = group.memberCount();
+		for (int i = 0; i < n; i++){
+			com.watabou.noosa.Gizmo g = group.memberAt( i );
+			if (g == null || !g.alive) continue;
 			if (g instanceof TalentButton || (icons && g instanceof IconButton)){
 				com.shatteredpixel.shatteredpixeldungeon.ui.Button button = (com.shatteredpixel.shatteredpixeldungeon.ui.Button) g;
 				if (g.visible && button.active) buttons.add( button );
@@ -93,24 +109,42 @@ public class WindowBridge {
 	public static float ageSeconds = 0.25f;
 
 
+	public static void fillOptionMask( float[] mask ){
+		Window w = window();
+		java.util.Arrays.fill( mask, 0f );
+		if (w instanceof WndUpgrade){
+			WndUpgrade upgrade = (WndUpgrade) w;
+			for (int i = 0; i < mask.length && i < 2; i++) mask[ i ] = upgrade.optionSelectable( i ) ? 1f : 0f;
+			return;
+		}
+		if (w instanceof WndOptions){
+			WndOptions options = (WndOptions) w;
+			int count = options.optionCount();
+			for (int i = 0; i < mask.length && i < count; i++) mask[ i ] = options.optionSelectable( i ) ? 1f : 0f;
+			return;
+		}
+		int count = collectButtons( w, scratch()).size();
+		for (int i = 0; i < mask.length && i < count; i++) mask[ i ] = 1f;
+	}
+
 	public static int optionCount(){
 		Window w = window();
 		if (w instanceof WndUpgrade) return 2;
-		return (w instanceof WndOptions) ? ((WndOptions) w).optionCount() : buttons( w ).size();
+		return (w instanceof WndOptions) ? ((WndOptions) w).optionCount() : collectButtons( w, scratch()).size();
 	}
 
 	public static boolean optionSelectable( int index ){
 		Window w = window();
 		if (w instanceof WndUpgrade) return ((WndUpgrade) w).optionSelectable( index );
 		if (w instanceof WndOptions) return ((WndOptions) w).optionSelectable( index );
-		return index >= 0 && index < buttons( w ).size();
+		return index >= 0 && index < collectButtons( w, scratch()).size();
 	}
 
 public static boolean selectOption( int index ){
 		Window w = window();
 		if (w instanceof WndUpgrade) return ((WndUpgrade) w).selectOption( index );
 		if (w instanceof WndOptions) return ((WndOptions) w).selectOption( index );
-		java.util.List< com.shatteredpixel.shatteredpixeldungeon.ui.Button > buttons = buttons( w );
+		java.util.ArrayList< com.shatteredpixel.shatteredpixeldungeon.ui.Button > buttons = collectButtons( w, scratch());
 		boolean parked = w != null && w == GameScene.headlessWindow();
 		if (index < 0 || index >= buttons.size() || !press( w, buttons.get( index ))) return false;
 		Window shown = GameScene.headlessWindow();

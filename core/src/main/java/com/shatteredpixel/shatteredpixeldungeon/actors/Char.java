@@ -194,6 +194,7 @@ public abstract class Char extends Actor {
 	public boolean[] fieldOfView = null;
 	
 	private LinkedHashSet<Buff> buffs = new LinkedHashSet<>();
+	private transient Buff[] buffArray;
 	
 	@Override
 	protected boolean act() {
@@ -203,7 +204,7 @@ public abstract class Char extends Actor {
 		Dungeon.level.updateFieldOfView( this, fieldOfView );
 
 		//throw any items that are on top of an immovable char
-		if (properties().contains(Property.IMMOVABLE)){
+		if (hasProperty(Property.IMMOVABLE)){
 			throwItems();
 		}
 		return false;
@@ -253,8 +254,8 @@ public abstract class Char extends Actor {
 		}
 
 		//can't swap into a space without room
-		if (properties().contains(Property.LARGE) && !Dungeon.level.openSpace[c.pos]
-			|| c.properties().contains(Property.LARGE) && !Dungeon.level.openSpace[pos]){
+		if (hasProperty(Property.LARGE) && !Dungeon.level.openSpace[c.pos]
+			|| c.hasProperty(Property.LARGE) && !Dungeon.level.openSpace[pos]){
 			return true;
 		}
 
@@ -1183,15 +1184,31 @@ public abstract class Char extends Actor {
 		super.spend( time / timeScale );
 	}
 	
+	private synchronized Buff[] buffArray() {
+		Buff[] arr = buffArray;
+		if (arr == null) {
+			arr = buffs.toArray( new Buff[ buffs.size() ] );
+			buffArray = arr;
+		}
+		return arr;
+	}
+
 	public synchronized LinkedHashSet<Buff> buffs() {
-		return new LinkedHashSet<>(buffs);
+		Buff[] arr = buffArray();
+		LinkedHashSet<Buff> copy = new LinkedHashSet<>( Math.max( 1, (int)( arr.length / 0.75f ) + 1 ));
+		for (int i = 0; i < arr.length; i++) {
+			copy.add( arr[i] );
+		}
+		return copy;
 	}
 	
 	@SuppressWarnings("unchecked")
 	//returns all buffs assignable from the given buff class
 	public synchronized <T extends Buff> LinkedHashSet<T> buffs( Class<T> c ) {
 		LinkedHashSet<T> filtered = new LinkedHashSet<>();
-		for (Buff b : buffs) {
+		Buff[] arr = buffArray();
+		for (int i = 0; i < arr.length; i++) {
+			Buff b = arr[i];
 			if (c.isInstance( b )) {
 				filtered.add( (T)b );
 			}
@@ -1202,7 +1219,9 @@ public abstract class Char extends Actor {
 	@SuppressWarnings("unchecked")
 	//returns an instance of the specific buff class, if it exists. Not just assignable
 	public synchronized  <T extends Buff> T buff( Class<T> c ) {
-		for (Buff b : buffs) {
+		Buff[] arr = buffArray();
+		for (int i = 0; i < arr.length; i++) {
+			Buff b = arr[i];
 			if (b.getClass() == c) {
 				return (T)b;
 			}
@@ -1210,9 +1229,19 @@ public abstract class Char extends Actor {
 		return null;
 	}
 
+	public synchronized Buff[] buffsSnapshot(){
+		return buffArray().clone();
+	}
+
+	public synchronized Buff[] buffsView(){
+		return buffArray();
+	}
+
 	public synchronized boolean isCharmedBy( Char ch ) {
 		int chID = ch.id();
-		for (Buff b : buffs) {
+		Buff[] arr = buffArray();
+		for (int i = 0; i < arr.length; i++) {
+			Buff b = arr[i];
 			if (b instanceof Charm && ((Charm)b).object == chID) {
 				return true;
 			}
@@ -1235,6 +1264,7 @@ public abstract class Char extends Actor {
 		}
 
 		buffs.add( buff );
+		buffArray = null;
 		if (Actor.chars().contains(this)) Actor.add( buff );
 
 		if (sprite != null && sprite.alive && buff.announced) {
@@ -1259,6 +1289,7 @@ public abstract class Char extends Actor {
 	public synchronized boolean remove( Buff buff ) {
 		
 		buffs.remove( buff );
+		buffArray = null;
 		Actor.remove( buff );
 
 		return true;
@@ -1272,14 +1303,16 @@ public abstract class Char extends Actor {
 	
 	@Override
 	protected synchronized void onRemove() {
-		for (Buff buff : buffs.toArray(new Buff[buffs.size()])) {
-			buff.detach();
+		Buff[] arr = buffArray().clone();
+		for (int i = 0; i < arr.length; i++) {
+			arr[i].detach();
 		}
 	}
 	
 	public synchronized void updateSpriteState() {
-		for (Buff buff:buffs) {
-			buff.fx( true );
+		Buff[] arr = buffArray();
+		for (int i = 0; i < arr.length; i++) {
+			arr[i].fx( true );
 		}
 	}
 	
@@ -1305,7 +1338,7 @@ public abstract class Char extends Actor {
 			if (sprite != null) sprite.interruptMotion();
 			int newPos = pos + PathFinder.NEIGHBOURS8[Random.Int( 8 )];
 			if (!(Dungeon.level.passable[newPos] || Dungeon.level.avoid[newPos])
-					|| (properties().contains(Property.LARGE) && !Dungeon.level.openSpace[newPos])
+					|| (hasProperty(Property.LARGE) && !Dungeon.level.openSpace[newPos])
 					|| Actor.findChar( newPos ) != null)
 				return;
 			else {
@@ -1407,6 +1440,10 @@ public abstract class Char extends Actor {
 
 	protected HashSet<Property> properties = new HashSet<>();
 
+	public boolean hasProperty( Property p ) {
+		return properties.contains( p ) || (p == Property.LARGE && buff( ChampionEnemy.Giant.class ) != null);
+	}
+
 	public HashSet<Property> properties() {
 		HashSet<Property> props = new HashSet<>(properties);
 		//TODO any more of these and we should make it a property of the buff, like with resistances/immunities
@@ -1469,6 +1506,6 @@ public abstract class Char extends Actor {
 	}
 
 	public static boolean hasProp( Char ch, Property p){
-		return (ch != null && ch.properties().contains(p));
+		return (ch != null && ch.hasProperty(p));
 	}
 }

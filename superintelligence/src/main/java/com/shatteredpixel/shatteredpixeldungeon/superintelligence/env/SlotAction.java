@@ -186,18 +186,15 @@ public static boolean isBareEquipToggle( Hero hero, Item item, boolean allowEqui
 
 
 	static String resolveAction( Hero hero, Item item ){
+		return resolveAction( item, item.actions( hero ));
+	}
+
+	static String resolveAction( Item item, java.util.List< String > actions ){
 		String def = item.defaultAction();
-
-		if (def != null && def.equals( Potion.AC_CHOOSE )){
-			def = Potion.AC_DRINK;
-		}
-		java.util.ArrayList< String > actions = item.actions( hero );
+		if (def != null && def.equals( Potion.AC_CHOOSE )) def = Potion.AC_DRINK;
 		if (def != null && !def.equals( Item.AC_DROP ) && actions.contains( def )) return def;
-
 		for (String candidate : actions){
-			if (!candidate.equals( Item.AC_DROP ) && !candidate.equals( Item.AC_THROW )){
-				return candidate;
-			}
+			if (!candidate.equals( Item.AC_DROP ) && !candidate.equals( Item.AC_THROW )) return candidate;
 		}
 		return null;
 	}

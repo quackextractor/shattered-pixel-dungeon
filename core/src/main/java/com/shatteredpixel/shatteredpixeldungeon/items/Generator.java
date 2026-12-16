@@ -296,11 +296,13 @@ public class Generator {
 			subOrderings.put(Scroll.class, new ArrayList<>(Arrays.asList(Scroll.class, ExoticScroll.class, Spell.class, ArcaneResin.class)));
 		}
 
+		private static final Category[] VALUES = values();
+
 		//in case there are multiple matches, this will return the latest match
 		public static int order( Item item ) {
 			int catResult = -1, subResult = 0;
-			for (int i=0; i < values().length; i++) {
-				ArrayList<Class> subOrdering = subOrderings.get(values()[i].superClass);
+			for (int i=0; i < VALUES.length; i++) {
+				ArrayList<Class> subOrdering = subOrderings.get(VALUES[i].superClass);
 				if (subOrdering != null){
 					for (int j=0; j < subOrdering.size(); j++){
 						if (subOrdering.get(j).isInstance(item)){
@@ -309,7 +311,7 @@ public class Generator {
 						}
 					}
 				} else {
-					if (values()[i].superClass.isInstance(item)) {
+					if (VALUES[i].superClass.isInstance(item)) {
 						catResult = i;
 						subResult = 0;
 					}

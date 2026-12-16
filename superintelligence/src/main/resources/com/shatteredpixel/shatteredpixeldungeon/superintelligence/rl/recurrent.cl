@@ -49,6 +49,228 @@ void lstm_forward_fused( __global const float* xw, __global const float* h0, __g
 }
 
 __kernel __attribute__(( reqd_work_group_size( 256, 1, 1 ) ))
+void lstm_heads_fused( __global const float* x, __global const float* h0, __global const float* c0,
+		__global const float* W, __global const float* b, __global const float* Wh, __global const float* bh,
+		__global float* hout, __global float* cout, __global float* logits,
+		const int rows, const int in, const int s, const int K ){
+	__local float xl[ 256 ];
+	__local float hl[ 256 ];
+	__local float gl[ 1024 ];
+	int row = get_group_id( 0 );
+	int lid = get_local_id( 0 );
+	if (row >= rows) return;
+	int G = 4 * s;
+	for (int i = lid; i < in; i += 256) xl[ i ] = x[ (long) row * in + i ];
+	if (lid < s){
+		hl[ lid ] = h0[ (long) row * s + lid ];
+	}
+	barrier( CLK_LOCAL_MEM_FENCE );
+	for (int j = lid; j < G; j += 256){
+		float sum = b[ j ];
+		for (int k = 0; k < in; k++) sum += xl[ k ] * W[ (long) k * G + j ];
+		for (int k = 0; k < s; k++) sum += hl[ k ] * W[ (long) ( in + k ) * G + j ];
+		gl[ j ] = sum;
+	}
+	barrier( CLK_LOCAL_MEM_FENCE );
+	if (lid < s){
+		float f = sigmoid_of( gl[ lid ] );
+		float ig = sigmoid_of( gl[ s + lid ] );
+		float gt = tanh( gl[ 2 * s + lid ] );
+		float o = sigmoid_of( gl[ 3 * s + lid ] );
+		float c = f * c0[ (long) row * s + lid ] + ig * gt;
+		float h = o * tanh( c );
+		cout[ (long) row * s + lid ] = c;
+		hout[ (long) row * s + lid ] = h;
+		hl[ lid ] = h;
+	}
+	barrier( CLK_LOCAL_MEM_FENCE );
+	for (int j = lid; j < K; j += 256){
+		float sum = bh[ j ];
+		for (int k = 0; k < s; k++) sum += hl[ k ] * Wh[ (long) k * K + j ];
+		logits[ (long) row * K + j ] = sum;
+	}
+}
+
+__kernel __attribute__(( reqd_work_group_size( 256, 1, 1 ) ))
+void lstm_heads_inplace( __global float* io, __global const float* x,
+		__global const float* W, __global const float* b, __global const float* Wh, __global const float* bh,
+		const int rows, const int in, const int s, const int K ){
+	__local float xl[ 256 ];
+	__local float hl[ 256 ];
+	__local float gl[ 1024 ];
+	int row = get_group_id( 0 );
+	int lid = get_local_id( 0 );
+	if (row >= rows) return;
+	int G = 4 * s;
+	long stateBase = (long) rows * s;
+	for (int i = lid; i < in; i += 256) xl[ i ] = x[ (long) row * in + i ];
+	if (lid < s) hl[ lid ] = io[ (long) row * s + lid ];
+	barrier( CLK_LOCAL_MEM_FENCE );
+	for (int j = lid; j < G; j += 256){
+		float sum = b[ j ];
+		for (int k = 0; k < in; k++) sum += xl[ k ] * W[ (long) k * G + j ];
+		for (int k = 0; k < s; k++) sum += hl[ k ] * W[ (long) ( in + k ) * G + j ];
+		gl[ j ] = sum;
+	}
+	barrier( CLK_LOCAL_MEM_FENCE );
+	if (lid < s){
+		float f = sigmoid_of( gl[ lid ] );
+		float ig = sigmoid_of( gl[ s + lid ] );
+		float gt = tanh( gl[ 2 * s + lid ] );
+		float o = sigmoid_of( gl[ 3 * s + lid ] );
+		float c = f * io[ stateBase + (long) row * s + lid ] + ig * gt;
+		float h = o * tanh( c );
+		io[ (long) row * s + lid ] = h;
+		io[ stateBase + (long) row * s + lid ] = c;
+		hl[ lid ] = h;
+	}
+	barrier( CLK_LOCAL_MEM_FENCE );
+	__global float* logits = io + stateBase * 2;
+	for (int j = lid; j < K; j += 256){
+		float sum = bh[ j ];
+		for (int k = 0; k < s; k++) sum += hl[ k ] * Wh[ (long) k * K + j ];
+		logits[ (long) row * K + j ] = sum;
+	}
+}
+
+__kernel void lstm_gates_slices( __global const float* act, __global const float* io, __global const float* W,
+		__global const float* b, __global float* gates, const int rows, const int in, const int s ){
+	int gid = get_global_id( 0 );
+	int G = 4 * s;
+	if (gid >= rows * G) return;
+	int row = gid / G;
+	int j = gid - row * G;
+	float sum = b[ j ];
+	long xOff = (long) row * in;
+	for (int k = 0; k < in; k++) sum += act[ xOff + k ] * W[ (long) k * G + j ];
+	long hOff = (long) row * s;
+	for (int k = 0; k < s; k++) sum += io[ hOff + k ] * W[ (long) ( in + k ) * G + j ];
+	gates[ (long) row * G + j ] = sum;
+}
+
+__kernel __attribute__(( reqd_work_group_size( 256, 1, 1 ) ))
+void lstm_update_heads_inplace( __global float* io, __global const float* gates, __global const float* Wh,
+		__global const float* bh, const int rows, const int s, const int K ){
+	__local float hl[ 256 ];
+	int row = get_group_id( 0 );
+	int lid = get_local_id( 0 );
+	if (row >= rows) return;
+	int G = 4 * s;
+	long stateBase = (long) rows * s;
+	if (lid < s){
+		__global const float* gl = gates + (long) row * G;
+		float f = sigmoid_of( gl[ lid ] );
+		float ig = sigmoid_of( gl[ s + lid ] );
+		float gt = tanh( gl[ 2 * s + lid ] );
+		float o = sigmoid_of( gl[ 3 * s + lid ] );
+		float c = f * io[ stateBase + (long) row * s + lid ] + ig * gt;
+		float h = o * tanh( c );
+		io[ (long) row * s + lid ] = h;
+		io[ stateBase + (long) row * s + lid ] = c;
+		hl[ lid ] = h;
+	}
+	barrier( CLK_LOCAL_MEM_FENCE );
+	__global float* logits = io + stateBase * 2;
+	for (int j = lid; j < K; j += 256){
+		float sum = bh[ j ];
+		for (int k = 0; k < s; k++) sum += hl[ k ] * Wh[ (long) k * K + j ];
+		logits[ (long) row * K + j ] = sum;
+	}
+}
+
+__kernel __attribute__(( reqd_work_group_size( 256, 1, 1 ) ))
+void lstm_heads_inplace_slices( __global float* io, __global const float* partial, __global const float* trunkB,
+		__global const float* W, __global const float* b, __global const float* Wh, __global const float* bh,
+		const int rows, const int in, const int s, const int K, const int slices, const int stride ){
+	__local float xl[ 256 ];
+	__local float hl[ 256 ];
+	__local float gl[ 1024 ];
+	int row = get_group_id( 0 );
+	int lid = get_local_id( 0 );
+	if (row >= rows) return;
+	int G = 4 * s;
+	long stateBase = (long) rows * s;
+	for (int i = lid; i < in; i += 256){
+		float sum = trunkB[ i ];
+		for (int sl = 0; sl < slices; sl++) sum += partial[ (long) sl * stride + (long) row * in + i ];
+		xl[ i ] = tanh( sum );
+	}
+	if (lid < s) hl[ lid ] = io[ (long) row * s + lid ];
+	barrier( CLK_LOCAL_MEM_FENCE );
+	for (int j = lid; j < G; j += 256){
+		float sum = b[ j ];
+		for (int k = 0; k < in; k++) sum += xl[ k ] * W[ (long) k * G + j ];
+		for (int k = 0; k < s; k++) sum += hl[ k ] * W[ (long) ( in + k ) * G + j ];
+		gl[ j ] = sum;
+	}
+	barrier( CLK_LOCAL_MEM_FENCE );
+	if (lid < s){
+		float f = sigmoid_of( gl[ lid ] );
+		float ig = sigmoid_of( gl[ s + lid ] );
+		float gt = tanh( gl[ 2 * s + lid ] );
+		float o = sigmoid_of( gl[ 3 * s + lid ] );
+		float c = f * io[ stateBase + (long) row * s + lid ] + ig * gt;
+		float h = o * tanh( c );
+		io[ (long) row * s + lid ] = h;
+		io[ stateBase + (long) row * s + lid ] = c;
+		hl[ lid ] = h;
+	}
+	barrier( CLK_LOCAL_MEM_FENCE );
+	__global float* logits = io + stateBase * 2;
+	for (int j = lid; j < K; j += 256){
+		float sum = bh[ j ];
+		for (int k = 0; k < s; k++) sum += hl[ k ] * Wh[ (long) k * K + j ];
+		logits[ (long) row * K + j ] = sum;
+	}
+}
+
+__kernel __attribute__(( reqd_work_group_size( 512, 1, 1 ) ))
+void lstm_heads_inplace_slices_512( __global float* io, __global const float* partial, __global const float* trunkB,
+		__global const float* W, __global const float* b, __global const float* Wh, __global const float* bh,
+		const int rows, const int in, const int s, const int K, const int slices, const int stride ){
+	__local float xl[ 256 ];
+	__local float hl[ 256 ];
+	__local float gl[ 1024 ];
+	int row = get_group_id( 0 );
+	int lid = get_local_id( 0 );
+	if (row >= rows) return;
+	int G = 4 * s;
+	long stateBase = (long) rows * s;
+	if (lid < in){
+		float sum = trunkB[ lid ];
+		for (int sl = 0; sl < slices; sl++) sum += partial[ (long) sl * stride + (long) row * in + lid ];
+		xl[ lid ] = tanh( sum );
+	}
+	if (lid < s) hl[ lid ] = io[ (long) row * s + lid ];
+	barrier( CLK_LOCAL_MEM_FENCE );
+	if (lid < G){
+		float sum = b[ lid ];
+		for (int k = 0; k < in; k++) sum += xl[ k ] * W[ (long) k * G + lid ];
+		for (int k = 0; k < s; k++) sum += hl[ k ] * W[ (long) ( in + k ) * G + lid ];
+		gl[ lid ] = sum;
+	}
+	barrier( CLK_LOCAL_MEM_FENCE );
+	if (lid < s){
+		float f = sigmoid_of( gl[ lid ] );
+		float ig = sigmoid_of( gl[ s + lid ] );
+		float gt = tanh( gl[ 2 * s + lid ] );
+		float o = sigmoid_of( gl[ 3 * s + lid ] );
+		float c = f * io[ stateBase + (long) row * s + lid ] + ig * gt;
+		float h = o * tanh( c );
+		io[ (long) row * s + lid ] = h;
+		io[ stateBase + (long) row * s + lid ] = c;
+		hl[ lid ] = h;
+	}
+	barrier( CLK_LOCAL_MEM_FENCE );
+	__global float* logits = io + stateBase * 2;
+	if (lid < K){
+		float sum = bh[ lid ];
+		for (int k = 0; k < s; k++) sum += hl[ k ] * Wh[ (long) k * K + lid ];
+		logits[ (long) row * K + lid ] = sum;
+	}
+}
+
+__kernel __attribute__(( reqd_work_group_size( 256, 1, 1 ) ))
 void lstm_backward_fused( __global const float* gates, __global const float* c0, __global const float* cout,
 		__global const float* dhHeads, __global const float* WT, __global float* gg,
 		const int steps, const int B, const int in, const int s ){

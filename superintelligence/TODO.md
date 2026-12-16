@@ -2,6 +2,38 @@
 
 Open work only. Done: `CHANGELOG.md`. Findings: `issues.md`. Declined or deferred: `REJECTED.md`.
 
+## Realistic throughput goal (2026-12-14)
+
+Revised from 220K turns/s (100x the old CPU baseline) after measuring the actual floor.
+
+- **Target: 100,000 turns/s steady end-to-end** on an idle machine with the current recipe and 48 x 2 in-process
+  async workers. Current: 54.7K median (61.5K last round) on the batched collection bench after warm-up, 139K
+  env-only at 130 us of core time a turn, 113K pure inference. Stretch: 150K. Measure on an idle machine and
+  also record core time a turn and effective cores, because a busy machine lowers absolute turns/s. 1000x
+  (43M turns/s) is not a goal: it needs ~23 ns per turn per logical core and at least 17.8 KB of packed
+  observation per turn, which is impossible for faithful game simulation.
+- **Why 220K is not the target.** The profile's engine floor is ~39 us of core time a turn; observation,
+  masks, reward, collector and GC leave a realistic shipping floor of ~85-95 us/turn (160-200K env-only) and an
+  absolute floor around 60-65 us/turn (~225-265K env-only on 17.5 cores) only if every non-engine cost is
+  minimized. End-to-end at 100K also requires inference latency hidden, not just batch capacity.
+- **What has to happen for 100K end-to-end:**
+  1. **Inference latency** (P1): device-resident LSTM state per slot, fuse 11 launches to ~3-4, remove per-batch
+     `state0`/`next`/`logitsHost` allocations and copy churn, and overlap/pipeline batches per engine. Target
+     >=130K forwards/s and <150 us per batch at 128 rows; at 48 workers and 100K turns/s each worker's wall
+     budget is ~480 us/step against ~380 us of CPU work, so inference wait must stay under ~100 us/step.
+  2. **Env CPU structural changes** (P3): from 139 to ~85-95 us core time a turn. Defer collector snapshot and
+     `packGrid` to retained steps (~3-5%), incremental/deduplicated reward (~4-6%), lazy/versioned travel and
+     action masks (~4-8%), packed/dirty observation encoding (~5-9%), teacher labels only on retained steps
+     (~2.5-3%), reset/transition overhead (~2-4%). Point fixes under ~3% measure as noise.
+  3. **Engine hot paths** (P5), bit-identical only: FOV, pathfinding and actor scheduling, first ~2-4 us/turn.
+  4. **Update** is already hidden by `rl.overlap_collection` (0.35-0.5 s against collection); revisit only if it
+     reaches the critical path at 100K. Learning-loop changes still require depth at equal turns.
+- **Milestones:** 60K steady (inference latency hidden plus low-risk collector/teacher/reward work); 100K (P1
+  and P3 landed, env leg 160-200K); 150K stretch (P3 plus P5 and inference polish). Benchmark method unchanged:
+  `throughputbench` separates env/inference/update, trainer end-to-end is read from the progress clock after
+  3-4 minutes of JIT warm-up, ABAB on a quiet machine, gates `verifyall`, `viewcheck`, `paritycheck` and depth
+  at equal turns.
+
 ## Worklist (2026-11-06)
 
 Every open item from `issues.md` and the sections below, in working order: fidelity first, then speed, then depth,
@@ -90,12 +122,12 @@ entry and leaves this list, or moves to `REJECTED.md`.
       threads 5.6 cores, JIT 4.4, inference threads 0.22; envs mostly wait on the GPU.
   - [ ] **C. Inference latency.** 11 launches, 4 writes and 3 reads a batch; fuse them, keep LSTM state
         resident per slot.
-- [ ] **Throughput plan: 9,343 -> 220,000 turns/s (100x the 2,197 CPU baseline).** Today: 12 process
-      workers x 4, GPU update, 9,343 turns/s end to end; collection 2.8 s and update 2.3 s a generation.
-      100x means, per trained turn, ~45 us of CPU across ~9 effective cores and 4.5 us of GPU update per
-      sample-pass (0.25 sample rate x 4 epochs); today they are ~1.3 ms and 87.5 us. Every phase keeps the
-      replay contract (`verifyall`, `viewcheck`, `paritycheck` byte-identical) and is merged only when it
-      beats the previous default in an ABAB run on a quiet machine.
+- [ ] **Throughput plan: revised target 100,000 turns/s steady end-to-end (stretch 150,000).** The original
+      220,000 (100x the 2,197 CPU baseline) assumed ~20 us/turn of env CPU; the profile floor is ~60-65 us/turn
+      and the realistic shipping range is ~85-95 us/turn (160-200K env-only), so 220K end-to-end is replaced by
+      the goal above. Today: 48 x 2 in-process async, GPU update, 43K turns/s idle / ~34K in use. Every phase
+      keeps the replay contract (`verifyall`, `viewcheck`, `paritycheck` byte-identical) and is merged only when
+      it beats the previous default in an ABAB run on a quiet machine with depth at equal turns intact.
   - [x] **P0 Bench as a gate.** Done: `throughputbench` (env-only, inference-only, update-only; round 0
         warms the JIT, median of the rest; 1 s idle-CPU sample before each leg, `[WARN]` above 10%; CSV
         appended to `out/evidence/throughputbench.csv`, `--label` names the tree). End-to-end stays the
@@ -103,7 +135,8 @@ entry and leaves this list, or moves to `REJECTED.md`.
         Original note: Commit `out/bench` as `throughputbench`: env-only (inference stubbed),
         inference-only, update-only and end-to-end, each reporting turns/s, plus a JFR profile flag. Fixes
         the noise that cost a day: ABAB order, idle-CPU check before each leg, results to `out/evidence`.
-  - [ ] **P1 Inference off the CPU, latency hidden (target 25-28K, the env-only ceiling).** Measured with
+  - [ ] **P1 Inference off the CPU, latency hidden (target >=130K forwards/s and <150 us per batch at 128 rows,
+         so 48 workers do not stall at 100K end-to-end).** Measured with
         `throughputbench --env-inference batched` at 48 envs: env-only 26.5K, batched collect 12.7K, of which
         the 2 ms gather cap was the largest cost (now 50 us: 17.7K). In training both in-process (48 x 2)
         and process mode (12 x 4) sit at ~13.5-14K steady state with the update off the critical path;
@@ -135,7 +168,8 @@ entry and leaves this list, or moves to `REJECTED.md`.
         indexed per minibatch. (c) Tiled local-memory GEMM for trunk and LSTM, packed-bit conv in the
         backward pass, fewer and fused launches (~100 a minibatch today). Gate: `gpucheck` against the CPU
         update to 1e-4, parameters to 1e-2 of the step.
-  - [ ] **P3 Env CPU 5x (target ~20 us/turn, 60-90K).** Done: travel maps cached per decision (was 23% of
+  - [ ] **P3 Env CPU 1.4-1.7x (target ~85-95 us/turn, 160-200K env-only; floor ~60-65 us/turn).** The old
+        ~20 us/turn target is below the ~39 us engine floor and is dropped. Done: travel maps cached per decision (was 23% of
         in-process training samples). Re-profiled 2026-11-14 (env leg, 48 envs, JFR, last 52 s, 1,796
         samples; `out/evidence/env-cpu/`): engine `runToHeroReady` 28%, `ObservationEncoder.encode` 18.7%
         (`buildSpatial` 11.5%, of it `writeCell` 5.4%; `countNewlyExplored` 0.8%), `actionMask` 12.8%
@@ -171,5 +205,7 @@ entry and leaves this list, or moves to `REJECTED.md`.
         it becomes the default; bigger minibatches with a scaled learning rate. Asynchronous
         IMPALA-style learner with no generation barrier, larger minibatches with a scaled learning rate.
         Speed only counts if depth at equal turns does not drop.
-      Projection, compounding: P1 + P2 ~20-25K (10x); + P3 60-90K (30-40x); + P4 and P5 150-220K (70-100x).
-      P1 and P2 are engineering with known shapes; P3-P5 are where 100x is won or lost.
+      Projection, compounding (revised 2026-12-14): P1 latency hidden + low-risk P3 ~60K steady; full P3 with
+      P1 ~100K (env leg 160-200K); P5 and inference polish stretch to 150K. P1 and P2 are engineering with known
+      shapes; P3 structural work is where the realistic 2-3.5x is won or lost, and the engine floor caps this
+      machine near ~225-265K env-only.

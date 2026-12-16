@@ -13,7 +13,8 @@ final class ClEncoder implements AutoCloseable {
 
 	private final ClDevice cl;
 	private final Network net;
-	private final long kConcat, kTanhBack, kRelu, kSum, kConvRows, kConvWeight, kIm2col, kCol2im, kBias, kSlicesTanh, kColumnSum;
+	private final long kConcat, kReduceConcatGrouped, kTanhBack, kRelu, kSum, kConvRows, kConvRowsLocal, kConvInfer, kConvInferRow,
+			kConvWeight, kIm2col, kCol2im, kBias, kSlicesTanh, kColumnSum;
 
 	final int cells, packedBytes, features, extra, hidden, trunkIn;
 	private final int area, convOut, convPatch, reducePatch, reducePositions;
@@ -23,6 +24,7 @@ final class ClEncoder implements AutoCloseable {
 	private final long gConvW, gConvB, gReduceW, gReduceB, gTrunkW, gTrunkB;
 
 	private int capacity;
+	private int lastSlices, lastStride;
 	private long slicePartial, sliceCapacity;
 	private long packed, extras, convPre, col, reducePre, concat, dReduce, dConv, partial;
 	long hiddenOut, dHidden;
@@ -36,10 +38,14 @@ final class ClEncoder implements AutoCloseable {
 			throw new IllegalStateException( "the OpenCL encoder needs a first layer of at most " + MAX_CHANNELS + " channels, a multiple of 4" );
 		}
 		kConcat = cl.kernel( "build_concat" );
+		kReduceConcatGrouped = cl.kernel( "reduce_concat_grouped" );
 		kTanhBack = cl.kernel( "tanh_backward" );
 		kRelu = cl.kernel( "relu_mask" );
 		kSum = cl.kernel( "sum_rows" );
 		kConvRows = cl.kernel( "conv_packed_rows" );
+		kConvRowsLocal = cl.kernel( "conv_packed_rows_local" );
+		kConvInfer = cl.kernel( "conv_infer" );
+		kConvInferRow = cl.kernel( "conv_infer_row" );
 		kConvWeight = cl.kernel( "conv_packed_weight" );
 		kIm2col = cl.kernel( "im2col" );
 		kCol2im = cl.kernel( "col2im" );
@@ -91,6 +97,22 @@ final class ClEncoder implements AutoCloseable {
 		return extras;
 	}
 
+	long slicePartialBuffer(){
+		return slicePartial;
+	}
+
+	long trunkBias(){
+		return trunkB;
+	}
+
+	int lastSlices(){
+		return lastSlices;
+	}
+
+	int lastStride(){
+		return lastStride;
+	}
+
 	ByteBuffer packedStage( int rows ){
 		reserve( rows );
 		packedHost.clear().limit( rows * packedBytes );
@@ -104,9 +126,50 @@ final class ClEncoder implements AutoCloseable {
 	}
 
 	void forwardInference( int rows ){
+		Conv2D c = net.conv, r = net.reduce;
 		cl.writeAsync( packed, packedHost.rewind() );
 		cl.writeAsync( extras, extrasHost.rewind() );
-		forward( rows );
+		if (c.inChannels == 30 && c.outChannels == 24 && c.kernel == 4 && c.stride == 2 && packedBytes <= 18000){
+			int groupsPerRow = ( c.outWidth * c.outHeight + 255 ) / 256;
+			cl.runSized( kConvInferRow, (long) rows * groupsPerRow, 256, packed, planeLevels, convW, convB, convPre,
+					packedBytes, area, (float) GridChannel.LEVELS, c.inWidth, c.outWidth, c.outHeight, rows, groupsPerRow );
+		} else if (c.inChannels == 30 && c.outChannels == 24 && c.kernel == 4 && c.stride == 2){
+			int total = rows * c.outWidth * c.outHeight;
+			cl.runSized( kConvInfer, ( total + 255 ) / 256, 256, packed, planeLevels, convW, convB, convPre, packedBytes,
+					area, (float) GridChannel.LEVELS, c.inWidth, c.outWidth, c.outHeight, rows );
+		} else if (convPatch * c.outChannels <= 11520){
+			int total = rows * c.outWidth * c.outHeight;
+			cl.runSized( kConvRowsLocal, ( total + 255 ) / 256, 256, packed, planeLevels, convW, convB, convPre, packedBytes,
+					area, (float) GridChannel.LEVELS, c.inChannels, c.inWidth, c.outChannels, c.kernel, c.stride, c.outWidth,
+					c.outHeight, rows );
+		} else {
+			cl.run( kConvRows, (long) rows * c.outWidth * c.outHeight, packed, planeLevels, convW, convB, convPre, packedBytes,
+					area, (float) GridChannel.LEVELS, c.inChannels, c.inWidth, c.outChannels, c.kernel, c.stride, c.outWidth,
+					c.outHeight );
+		}
+		boolean concatBuilt = false;
+		if (r.inChannels == 24 && r.outChannels == 32 && r.kernel == 4 && r.stride == 2){
+			int extraQuads = ( extra + 3 ) / 4;
+			int perRow = reducePositions * 8 + extraQuads;
+			int groupsPerRow = ( perRow + 255 ) / 256;
+			cl.runSized( kReduceConcatGrouped, (long) rows * groupsPerRow, 256, convPre, reduceW, reduceB, extras, concat, rows,
+					r.inWidth, r.inHeight, r.outWidth, r.outHeight, features, extra, trunkIn, groupsPerRow );
+			concatBuilt = true;
+		} else {
+			int reduceRows = rows * reducePositions;
+			cl.run( kIm2col, (long) reduceRows * reducePatch, convPre, col,
+					r.inChannels, r.inWidth, r.inHeight, r.kernel, r.stride, r.outWidth, r.outHeight, 1, reduceRows );
+			cl.gemmTiny( col, reduceW, reducePre, reduceRows, r.outChannels, reducePatch, 1, reduceRows, r.outChannels, 1,
+					r.outChannels, reduceB, true );
+		}
+		if (!concatBuilt) cl.run( kConcat, (long) rows * trunkIn, reducePre, extras, concat, features, extra );
+		int tiles = ( ( rows + 15 ) / 16 ) * ( ( hidden + 63 ) / 64 );
+		int wantSlices = Math.max( 1, Math.min( 64, ( 128 + tiles - 1 ) / tiles ));
+		reserveSlices( (long) wantSlices * rows * hidden );
+		int slices = cl.gemmSmall( concat, trunkW, slicePartial, rows, hidden, trunkIn, trunkIn, 1, hidden, 1, hidden,
+				wantSlices );
+		lastSlices = slices;
+		lastStride = rows * hidden;
 	}
 
 	void forward( int rows ){

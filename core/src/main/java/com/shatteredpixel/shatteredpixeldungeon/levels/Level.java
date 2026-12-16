@@ -577,7 +577,8 @@ public abstract class Level implements Bundlable {
 		if (transitions.isEmpty()){
 			return null;
 		}
-		for (LevelTransition transition : transitions){
+		for (int i = 0; i < transitions.size(); i++){
+			LevelTransition transition = transitions.get( i );
 			//if we don't specify a type, prefer to return any entrance
 			if (type == null &&
 					(transition.type == LevelTransition.Type.REGULAR_ENTRANCE
@@ -592,7 +593,8 @@ public abstract class Level implements Bundlable {
 	}
 
 	public LevelTransition getTransition(int cell){
-		for (LevelTransition transition : transitions){
+		for (int i = 0; i < transitions.size(); i++){
+			LevelTransition transition = transitions.get( i );
 			if (transition.inside(cell)){
 				return transition;
 			}

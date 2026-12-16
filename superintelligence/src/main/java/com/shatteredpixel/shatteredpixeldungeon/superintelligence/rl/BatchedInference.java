@@ -5,6 +5,7 @@ import com.shatteredpixel.shatteredpixeldungeon.superintelligence.shared.Inferen
 
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -16,11 +17,13 @@ import java.util.concurrent.locks.LockSupport;
 
 public final class BatchedInference implements InferenceBroker.Server, AutoCloseable {
 
-	public static int engineCount = 3;
+	public static int engineCount = 4;
 
-	private static final long QUIET_NANOS = 200_000;
+	private static final long QUIET_NANOS = 100_000L, GATHER_NANOS = 100_000L;
 
-	private static final long GATHER_NANOS = 50_000;
+	private static final int TARGET_ROWS = 8;
+
+	private static final ThreadLocal< Request > REQUEST = ThreadLocal.withInitial( Request::new );
 
 	private final Network weights;
 	private final int stateSize, heroAt;
@@ -51,14 +54,28 @@ public final class BatchedInference implements InferenceBroker.Server, AutoClose
 		final ClDevice cl = new ClDevice( "encoder.cl", "recurrent.cl", "params.cl" );
 		final Network local = new Network( weights.config, new Random( 1L ));
 		final ClParameters params = new ClParameters( cl, local );
-		final ClEncoder encoder = new ClEncoder( cl, local, params );
-		final ClRecurrent recurrent = new ClRecurrent( cl, local, params );
-		final float[] extrasRow = new float[ encoder.extra ];
+		final EncoderStage[] pipelines = { new EncoderStage() };
+		final ArrayDeque< EncoderStage > inflight = new ArrayDeque<>();
 		final Thread thread = new Thread( this::dispatch, "inference" );
 		final Slowest slow = new Slowest();
 		volatile long started;
 		volatile int rows;
-		volatile String stage = "";
+		volatile String stage = "idle";
+
+		final class EncoderStage {
+			final ClEncoder encoder = new ClEncoder( cl, local, params );
+			final ClRecurrent recurrent = new ClRecurrent( cl, local, params );
+			final float[] extrasRow = new float[ encoder.extra ];
+			final List< Request > batch = new ArrayList<>();
+			float[] state0 = new float[ 0 ], next = new float[ 0 ];
+			long started;
+			boolean busy;
+
+			void close(){
+				recurrent.close();
+				encoder.close();
+			}
+		}
 
 		void load(){
 			synchronized (this){
@@ -68,107 +85,125 @@ public final class BatchedInference implements InferenceBroker.Server, AutoClose
 		}
 
 		void dispatch(){
-			List< Request > batch = new ArrayList<>();
 			while (running){
-				if (pending.get() == 0){
+				int waiting = pending.get();
+				if (waiting == 0 && inflight.isEmpty()){
 					LockSupport.park( this );
 					continue;
 				}
-				long start = System.nanoTime();
-				for (long now = start; pending.get() < open && now - start < GATHER_NANOS && now - lastArrival < QUIET_NANOS; now = System.nanoTime()){
-					Thread.yield();
-				}
-				batch.clear();
-				for (Request r; ( r = queue.poll() ) != null; ) batch.add( r );
-				if (batch.isEmpty()) continue;
-				pending.addAndGet( -batch.size() );
-				RuntimeException failure = null;
-				try {
-					synchronized (this){
-						timed( batch );
+				if (waiting > 0 && inflight.size() < pipelines.length){
+					long start = System.nanoTime();
+					int target = Math.min( open, TARGET_ROWS );
+					for (long now = start; pending.get() < target && now - start < GATHER_NANOS && now - lastArrival < QUIET_NANOS; now = System.nanoTime()){
+						Thread.onSpinWait();
 					}
-				} catch (RuntimeException e){
-					failure = e;
-				} catch (Throwable t){
-					failure = new IllegalStateException( "batched inference failed", t );
-				}
-				for (Request r : batch){
-					r.failure = failure;
-					r.done = true;
-					LockSupport.unpark( r.waiter );
-				}
-			}
-		}
-
-		void timed( List< Request > batch ){
-			rows = batch.size();
-			stage = "stage";
-			long start = System.nanoTime();
-			started = start;
-			try {
-				run( batch );
-			} finally {
-				long nanos = System.nanoTime() - start;
-				started = 0L;
-				synchronized (slow){
-					if (nanos > slow.nanos){
-						slow.nanos = nanos;
-						slow.rows = rows;
-						slow.stage = slowest;
+					EncoderStage p = null;
+					for (EncoderStage candidate : pipelines){
+						if (!candidate.busy){
+							p = candidate;
+							break;
+						}
 					}
+					if (p == null) continue;
+					p.busy = true;
+					p.batch.clear();
+					for (Request r; ( r = queue.poll() ) != null; ) p.batch.add( r );
+					if (p.batch.isEmpty()){
+						p.busy = false;
+						continue;
+					}
+					pending.addAndGet( -p.batch.size() );
+					try {
+						synchronized (this){
+							enqueue( p );
+						}
+						inflight.addLast( p );
+					} catch (Throwable t){
+						fail( p, t );
+						p.busy = false;
+					}
+					continue;
+				}
+				if (!inflight.isEmpty() && (inflight.size() >= pipelines.length || pending.get() == 0)){
+					EncoderStage p = inflight.removeFirst();
+					try {
+						synchronized (this){
+							finish( p );
+						}
+					} catch (Throwable t){
+						fail( p, t );
+					}
+					p.busy = false;
+					continue;
 				}
 			}
 		}
 
-		private String slowest = "";
-		private long stageStart;
-
-		private void enter( String next ){
-			long now = System.nanoTime();
-			if (now - stageStart >= longestStage) {
-				longestStage = now - stageStart;
-				slowest = stage;
+		void enqueue( EncoderStage p ){
+			int count = p.batch.size();
+			rows = count;
+			stage = "pipeline";
+			p.started = System.nanoTime();
+			started = p.started;
+			ByteBuffer packed = p.encoder.packedStage( count );
+			FloatBuffer extras = p.encoder.extrasStage( count );
+			if (p.state0.length < count * stateSize){
+				p.state0 = new float[ count * stateSize ];
+				p.next = new float[ count * stateSize ];
 			}
-			stageStart = now;
-			stage = next;
-		}
-
-		private long longestStage;
-
-		void run( List< Request > batch ){
-			stageStart = System.nanoTime();
-			longestStage = 0L;
-			int rows = batch.size();
-			ByteBuffer packed = encoder.packedStage( rows );
-			FloatBuffer extras = encoder.extrasStage( rows );
-			float[] state0 = new float[ rows * stateSize ];
-			for (int i = 0; i < rows; i++){
-				Request r = batch.get( i );
+			for (int i = 0; i < count; i++){
+				Request r = p.batch.get( i );
 				packed.put( r.grid );
-				Arrays.fill( extrasRow, 0f );
-				System.arraycopy( r.inventory, 0, extrasRow, 0, r.inventory.length );
-				System.arraycopy( r.hero, 0, extrasRow, heroAt, r.hero.length );
-				extras.put( extrasRow );
-				System.arraycopy( states.get( r.slot ), 0, state0, i * stateSize, stateSize );
+				Arrays.fill( p.extrasRow, 0f );
+				System.arraycopy( r.inventory, 0, p.extrasRow, 0, r.inventory.length );
+				System.arraycopy( r.hero, 0, p.extrasRow, heroAt, r.hero.length );
+				extras.put( p.extrasRow );
+				System.arraycopy( states.get( r.slot ), 0, p.state0, i * stateSize, stateSize );
 			}
-			enter( "encoder" );
-			encoder.forwardInference( rows );
-			float[] next = new float[ rows * stateSize ];
-			enter( "recurrent" );
-			float[] logits = recurrent.forward( 1, rows, state0, encoder.hiddenOut, next );
-			enter( "done" );
-			int K = recurrent.K;
-			for (int i = 0; i < rows; i++){
-				Request r = batch.get( i );
-				System.arraycopy( logits, i * K, r.out, 0, K );
-				System.arraycopy( next, i * stateSize, states.get( r.slot ), 0, stateSize );
+			p.encoder.forwardInference( count );
+			p.recurrent.enqueueInference( count, p.state0, p.encoder.hiddenOut, p.next, p.encoder );
+		}
+
+		void finish( EncoderStage p ){
+			int count = p.batch.size();
+			FloatBuffer logits = p.recurrent.awaitInference();
+			int K = p.recurrent.K;
+			for (int i = 0; i < count; i++){
+				Request r = p.batch.get( i );
+				for (int j = 0; j < K; j++) r.out[ j ] = logits.get( i * K + j );
+				System.arraycopy( p.next, i * stateSize, states.get( r.slot ), 0, stateSize );
+			}
+			wake( p, null );
+			long nanos = System.nanoTime() - p.started;
+			started = 0L;
+			stage = "idle";
+			synchronized (slow){
+				if (nanos > slow.nanos){
+					slow.nanos = nanos;
+					slow.rows = count;
+					slow.stage = "pipeline";
+				}
+			}
+		}
+
+		void fail( EncoderStage p, Throwable t ){
+			RuntimeException failure = t instanceof RuntimeException ? (RuntimeException) t : new IllegalStateException( "batched inference failed", t );
+			wake( p, failure );
+			started = 0L;
+			stage = "idle";
+		}
+
+		void wake( EncoderStage p, RuntimeException failure ){
+			for (Request r : p.batch){
+				r.failure = failure;
+				r.done = true;
+				LockSupport.unpark( r.waiter );
 			}
 		}
 
 		void close(){
 			synchronized (this){
-				recurrent.close();
-				encoder.close();
+				for (EncoderStage p : pipelines) p.close();
 				params.close();
 				cl.close();
 			}
@@ -186,7 +221,10 @@ public final class BatchedInference implements InferenceBroker.Server, AutoClose
 			engine.thread.setDaemon( true );
 			engines.add( engine );
 		}
-		for (Engine engine : engines) engine.thread.start();
+		for (Engine engine : engines){
+			engine.thread.setPriority( Thread.MAX_PRIORITY );
+			engine.thread.start();
+		}
 	}
 
 	public int slots(){
@@ -248,7 +286,9 @@ public final class BatchedInference implements InferenceBroker.Server, AutoClose
 
 	@Override
 	public void forward( int slot, byte[] packedGrid, float[] inventory, float[] hero, float[] out ){
-		Request r = new Request();
+		Request r = REQUEST.get();
+		r.done = false;
+		r.failure = null;
 		r.slot = slot;
 		r.grid = packedGrid;
 		r.inventory = inventory;
@@ -267,8 +307,13 @@ public final class BatchedInference implements InferenceBroker.Server, AutoClose
 	@Override
 	public void close(){
 		running = false;
+		for (Engine engine : engines) LockSupport.unpark( engine.thread );
 		for (Engine engine : engines){
-			LockSupport.unpark( engine.thread );
+			try {
+				engine.thread.join( 2000L );
+			} catch (InterruptedException e){
+				Thread.currentThread().interrupt();
+			}
 			engine.close();
 		}
 	}

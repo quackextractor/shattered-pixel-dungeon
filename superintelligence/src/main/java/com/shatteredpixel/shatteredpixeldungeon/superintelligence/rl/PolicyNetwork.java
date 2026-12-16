@@ -6,6 +6,13 @@ public interface PolicyNetwork {
 
 	void forward( float[] grid, int[] touched, int touchedCount, float[] inventory, float[] heroFeatures );
 
+	default void forwardPacked( byte[] packed, float[] grid, int[] touched, int touchedCount,
+			float[] inventory, float[] heroFeatures ){
+		forward( grid, touched, touchedCount, inventory, heroFeatures );
+	}
+
+	default boolean packedOnly(){ return false; }
+
 	float[] actionLogits();
 
 	float[] slotLogits();

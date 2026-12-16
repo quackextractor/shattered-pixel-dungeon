@@ -52,6 +52,7 @@ public final class DescentBot {
 	private final java.util.Map< Integer, Integer > hpWhenShot = new java.util.HashMap<>();
 	private final java.util.Map< Integer, Integer > shotsWithoutDamage = new java.util.HashMap<>();
 	private boolean labelling;
+	private final int[] labelSecondary = new int[ 1 ];
 
 	public void reset(){
 		hpWhenShot.clear();
@@ -117,7 +118,7 @@ public final class DescentBot {
 	}
 
 	public int label( SPDEnv env, int liveHead ){
-		int[] secondary = new int[ 1 ];
+		int[] secondary = labelSecondary;
 		labelling = true;
 		Action action;
 		try {
@@ -146,7 +147,7 @@ public final class DescentBot {
 		Hero hero = Dungeon.hero;
 		boolean hurt = lastHp >= 0 && hero.HP < lastHp;
 		lastHp = hero.HP;
-		if (dying() && !hero.getVisibleEnemies().isEmpty() && healSlot( env ) >= 0 && legal( mask, Action.USE )) return Action.USE;
+		if (dying() && hero.visibleEnemies() > 0 && healSlot( env ) >= 0 && legal( mask, Action.USE )) return Action.USE;
 		if (hero.buff( Burning.class ) != null && !Dungeon.level.water[ hero.pos ]){
 			tacticStep = Tactics.toWater( mask );
 			if (tacticStep != null) return tacticStep;
@@ -175,13 +176,14 @@ public final class DescentBot {
 		if (hunger != null && hunger.hunger() >= Hunger.HUNGRY && foodSlot( env ) >= 0 && legal( mask, Action.USE )){
 			return Action.USE;
 		}
-		if (hero.getVisibleEnemies().isEmpty() && improveSlot( env ) >= 0 && legal( mask, Action.USE )) return Action.USE;
-		if (hero.getVisibleEnemies().isEmpty() && legal( mask, Action.TALENT ) && !env.mapper().talentChoices().isEmpty()){
+		boolean noEnemies = hero.visibleEnemies() == 0;
+		if (noEnemies && improveSlot( env ) >= 0 && legal( mask, Action.USE )) return Action.USE;
+		if (noEnemies && legal( mask, Action.TALENT ) && !env.mapper().talentChoices().isEmpty()){
 			tacticStep = Action.TALENT;
 			return tacticStep;
 		}
 		boolean famished = hunger != null && hunger.hunger() >= Hunger.HUNGRY;
-		boolean calm = !hurt && !famished && hero.getVisibleEnemies().isEmpty() && legal( mask, Action.REST );
+		boolean calm = !hurt && !famished && noEnemies && legal( mask, Action.REST );
 		boolean fed = foodSlot( env ) >= 0;
 		tacticStep = shopping.step( mask );
 		if (tacticStep == null) tacticStep = Tactics.unlock( mask );
@@ -211,13 +213,13 @@ public final class DescentBot {
 			for (int d : PathFinder.NEIGHBOURS8) if (hero + d >= 0 && hero + d < level.length()) done.set( hero + d );
 			return legal( mask, Action.SEARCH ) ? Action.SEARCH : Action.WAIT;
 		}
-		Action move = toward( mask, hero, PathFinder.getStep( hero, target, Travel.passThrough( level ) ) );
+		Action move = toward( mask, hero, PathFinder.getStep( hero, target, Travel.passThroughView( level ) ) );
 		if (move != null) return move;
 		return legal( mask, Action.SEARCH ) ? Action.SEARCH : Action.WAIT;
 	}
 
 	private static int searchSpot( Level level, int hero, java.util.BitSet done, boolean nearUnknown ){
-		PathFinder.buildDistanceMap( hero, Travel.passThrough( level ) );
+		PathFinder.buildDistanceMap( hero, Travel.passThroughView( level ) );
 		int best = -1;
 		for (int c = 0; c < level.length(); c++){
 			if (PathFinder.distance[ c ] == Integer.MAX_VALUE) continue;
@@ -245,7 +247,7 @@ public final class DescentBot {
 	private static Action escape( float[] mask ){
 		Level level = Dungeon.level;
 		int hero = Dungeon.hero.pos;
-		boolean[] safe = Travel.passThrough( level );
+		boolean[] safe = Travel.passThroughView( level );
 		boolean near = Travel.harmful( level, hero );
 		for (int d : PathFinder.NEIGHBOURS8) near |= hero + d >= 0 && hero + d < level.length() && Travel.harmful( level, hero + d );
 		if (!near) return null;
@@ -269,9 +271,12 @@ public final class DescentBot {
 	}
 
 	private static boolean approaching(){
-		int hero = Dungeon.hero.pos;
-		for (Mob mob : Dungeon.hero.getVisibleEnemies()){
-			if (mob.isAlive() && mob.state == mob.HUNTING && Dungeon.level.distance( mob.pos, hero ) == 2) return true;
+		Hero hero = Dungeon.hero;
+		int pos = hero.pos;
+		int count = hero.visibleEnemies();
+		for (int i = 0; i < count; i++){
+			Mob mob = hero.visibleEnemy( i );
+			if (mob.isAlive() && mob.state == mob.HUNTING && Dungeon.level.distance( mob.pos, pos ) == 2) return true;
 		}
 		return false;
 	}
@@ -290,15 +295,21 @@ public final class DescentBot {
 	}
 
 	private static boolean foeBeside(){
-		for (Mob mob : Dungeon.hero.getVisibleEnemies()){
-			if (mob.isAlive() && Dungeon.level.adjacent( mob.pos, Dungeon.hero.pos ) && !Tactics.leftAlone( mob )) return true;
+		Hero hero = Dungeon.hero;
+		int count = hero.visibleEnemies();
+		for (int i = 0; i < count; i++){
+			Mob mob = hero.visibleEnemy( i );
+			if (mob.isAlive() && Dungeon.level.adjacent( mob.pos, hero.pos ) && !Tactics.leftAlone( mob )) return true;
 		}
 		return false;
 	}
 
 	private static boolean bossHunting(){
-		for (Mob mob : Dungeon.hero.getVisibleEnemies()){
-			if (mob.isAlive() && mob.state == mob.HUNTING && mob.properties().contains( Char.Property.BOSS )) return true;
+		Hero hero = Dungeon.hero;
+		int count = hero.visibleEnemies();
+		for (int i = 0; i < count; i++){
+			Mob mob = hero.visibleEnemy( i );
+			if (mob.isAlive() && mob.state == mob.HUNTING && mob.hasProperty( Char.Property.BOSS )) return true;
 		}
 		return false;
 	}
@@ -309,9 +320,11 @@ public final class DescentBot {
 
 	private static int healSlot( SPDEnv env ){
 		float[] mask = env.slotMask();
+		java.util.ArrayList<Item> slots = env.mapper().slots();
+		int n = Math.min( mask.length, slots.size() );
 		int fallback = -1;
-		for (int i = 0; i < mask.length; i++){
-			Item item = env.mapper().slot( i );
+		for (int i = 0; i < n; i++){
+			Item item = slots.get( i );
 			if (mask[ i ] < 0.5f || item == null) continue;
 			if (item instanceof PotionOfHealing && ((Potion) item).isKnown()) return i;
 			if (item instanceof Waterskin && !((Waterskin) item).isEmpty()) fallback = i;
@@ -360,8 +373,10 @@ public final class DescentBot {
 		Mob far = shootable();
 		if (aimSeat( env, far != null ? far : ClassKit.staffBlowTarget( Dungeon.hero ) ) < 0) return -1;
 		float[] mask = env.slotMask();
-		for (int i = 0; i < mask.length; i++){
-			Item item = env.mapper().slot( i );
+		java.util.ArrayList<Item> slots = env.mapper().slots();
+		int n = Math.min( mask.length, slots.size() );
+		for (int i = 0; i < n; i++){
+			Item item = slots.get( i );
 			if (mask[ i ] < 0.5f || item == null) continue;
 			if (item instanceof MagesStaff){
 				Wand imbued = ((MagesStaff) item).wand();
@@ -379,7 +394,9 @@ public final class DescentBot {
 	private Mob shootable(){
 		Hero hero = Dungeon.hero;
 		Mob best = null;
-		for (Mob mob : hero.getVisibleEnemies()){
+		int count = hero.visibleEnemies();
+		for (int i = 0; i < count; i++){
+			Mob mob = hero.visibleEnemy( i );
 			int range = Dungeon.level.distance( hero.pos, mob.pos );
 			if (!mob.isAlive() || range < 2 || futile( mob ) || Travel.peaceful( mob )) continue;
 			if (Tactics.guardian( mob ) != null) continue;
@@ -392,8 +409,10 @@ public final class DescentBot {
 	private int improveSlot( SPDEnv env ){
 		float[] mask = env.slotMask();
 		Hero hero = Dungeon.hero;
-		for (int i = 0; i < mask.length; i++){
-			Item item = env.mapper().slot( i );
+		java.util.ArrayList<Item> slots = env.mapper().slots();
+		int n = Math.min( mask.length, slots.size() );
+		for (int i = 0; i < n; i++){
+			Item item = slots.get( i );
 			if (mask[ i ] < 0.5f || item == null) continue;
 			if (item instanceof ScrollOfIdentify && ((Scroll) item).isKnown() && holdsUnknownPotion()) return i;
 			if (tried.contains( item )) continue;
@@ -436,18 +455,20 @@ public final class DescentBot {
 	private static int target( SPDEnv env ){
 		float[] mask = env.slotMask();
 		Hero hero = Dungeon.hero;
+		java.util.ArrayList<Item> slots = env.mapper().slots();
+		int n = Math.min( mask.length, slots.size() );
 		int first = -1;
-		for (int i = 0; i < mask.length; i++) if (mask[ i ] > 0.5f && unknownPotion( env.mapper().slot( i ))) return i;
+		for (int i = 0; i < n; i++) if (mask[ i ] > 0.5f && unknownPotion( slots.get( i ))) return i;
 		for (boolean armour : new boolean[]{ true, false }){
-			for (int i = 0; i < mask.length; i++){
-				if (mask[ i ] > 0.5f && oneUpgradeShort( env.mapper().slot( i ), hero, armour )) return i;
+			for (int i = 0; i < n; i++){
+				if (mask[ i ] > 0.5f && oneUpgradeShort( slots.get( i ), hero, armour )) return i;
 			}
 		}
 		for (Item want : new Item[]{ hero.belongings.armor(), hero.belongings.weapon() }){
-			for (int i = 0; i < mask.length; i++){
+			for (int i = 0; i < n; i++){
 				if (mask[ i ] < 0.5f) continue;
 				if (first < 0) first = i;
-				if (want != null && env.mapper().slot( i ) == want) return i;
+				if (want != null && slots.get( i ) == want) return i;
 			}
 		}
 		return first;
@@ -455,14 +476,18 @@ public final class DescentBot {
 
 	private static int slotOf( SPDEnv env, Class< ? extends Item > type ){
 		float[] mask = env.slotMask();
-		for (int i = 0; i < mask.length; i++) if (mask[ i ] > 0.5f && type.isInstance( env.mapper().slot( i ))) return i;
+		java.util.ArrayList<Item> slots = env.mapper().slots();
+		int n = Math.min( mask.length, slots.size() );
+		for (int i = 0; i < n; i++) if (mask[ i ] > 0.5f && type.isInstance( slots.get( i ))) return i;
 		return -1;
 	}
 
 	private static int foodSlot( SPDEnv env ){
 		float[] mask = env.slotMask();
-		for (int i = 0; i < mask.length; i++){
-			Item item = env.mapper().slot( i );
+		java.util.ArrayList<Item> slots = env.mapper().slots();
+		int n = Math.min( mask.length, slots.size() );
+		for (int i = 0; i < n; i++){
+			Item item = slots.get( i );
 			if (mask[ i ] > 0.5f && item instanceof Food && !(item instanceof Blandfruit && ((Blandfruit) item).potionAttrib == null)) return i;
 		}
 		return -1;

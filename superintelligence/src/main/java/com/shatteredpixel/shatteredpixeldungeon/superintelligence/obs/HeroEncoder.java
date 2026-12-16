@@ -59,35 +59,49 @@ public class HeroEncoder {
 	private HeroEncoder() {}
 
 
-	private static int defenseCeiling( Hero hero ){
-		int dr = Barkskin.currentLevel( hero );
+	private static int defenseCeiling( Hero hero, Buff[] buffs ){
+		int dr = 0;
+		for (Buff b : buffs){
+			if (b instanceof Barkskin){
+				dr = Math.max( dr, ((Barkskin) b).level() );
+			}
+		}
 
 		Armor armor = hero.belongings.armor();
 		if (armor != null){
 			dr += armor.levelKnown ? armor.DRMax() : armor.DRMax( 0 );
 			int strReq = armor.levelKnown ? armor.STRReq() : armor.STRReq( 0 );
-			if (hero.STR() < strReq){
-				dr -= 2 * (strReq - hero.STR());
+			int str = hero.STR();
+			if (str < strReq){
+				dr -= 2 * (strReq - str);
 			}
 		}
 
 		if (hero.belongings.weapon() instanceof Weapon
-				&& !fightingUnarmed( hero )){
+				&& !fightingUnarmed( hero, buffs )){
 			Weapon weapon = (Weapon) hero.belongings.weapon();
 			dr += weaponDefense( weapon, hero );
 			int strReq = weapon.levelKnown ? weapon.STRReq() : weapon.STRReq( 0 );
-			if (hero.STR() < strReq){
-				dr -= 2 * (strReq - hero.STR());
+			int str = hero.STR();
+			if (str < strReq){
+				dr -= 2 * (strReq - str);
 			}
 		}
 
 		return Math.max( 0, dr );
 	}
 
-	private static boolean fightingUnarmed( Hero hero ){
-		RingOfForce.BrawlersStance stance = hero.buff( RingOfForce.BrawlersStance.class );
-		if (stance == null || !stance.active || hero.buff( RingOfForce.Force.class ) != null) return RingOfForce.fightingUnarmed( hero );
-		return hero.belongings.attackingWeapon() == null || hero.buff( MonkEnergy.MonkAbility.UnarmedAbilityTracker.class ) != null;
+	private static boolean fightingUnarmed( Hero hero, Buff[] buffs ){
+		RingOfForce.BrawlersStance stance = findExact( buffs, RingOfForce.BrawlersStance.class );
+		if (stance == null || !stance.active || findExact( buffs, RingOfForce.Force.class ) != null) return RingOfForce.fightingUnarmed( hero );
+		return hero.belongings.attackingWeapon() == null || findExact( buffs, MonkEnergy.MonkAbility.UnarmedAbilityTracker.class ) != null;
+	}
+
+	private static <T extends Buff> T findExact( Buff[] buffs, Class<T> type ){
+		for (Buff b : buffs){
+			if (b.getClass() == type) return type.cast( b );
+		}
+		return null;
 	}
 
 	private static int weaponDefense( Weapon weapon, Hero hero ){
@@ -98,7 +112,14 @@ public class HeroEncoder {
 	}
 
 	public static void encode( Hero hero, float[] out ){
+		encode( hero, out, Dungeon.level != null
+				? com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Travel.explored( Dungeon.level )
+				: 0f );
+	}
+
+	public static void encode( Hero hero, float[] out, float floorExplored ){
 		for (int i = 0; i < FEATURES; i++) out[ i ] = 0f;
+		Buff[] buffs = hero.buffsView();
 
 		out[ F_HP_FRACTION ]     = hero.HT > 0 ? (float) hero.HP / hero.HT : 0f;
 		out[ F_HP_ABSOLUTE ]     = hero.HT > 0 ? (float) hero.HP / 40f : 0f;
@@ -110,38 +131,36 @@ public class HeroEncoder {
 				? (float) hero.exp / Hero.maxExp( hero.lvl ) : 1f;
 
 		out[ F_STRENGTH ] = (hero.STR() - 3) / 40f;
-		out[ F_DEFENSE ]  = defenseCeiling( hero ) / 60f;
+		out[ F_DEFENSE ]  = defenseCeiling( hero, buffs ) / 60f;
 
 		out[ F_GOLD_LOG ] = (float) (Math.log( 1 + Dungeon.gold ) / Math.log( 1000 ) );
 
-		if (Dungeon.level != null){
-			out[ F_FLOOR_EXPLORED ] = com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Travel.explored( Dungeon.level );
-		}
+		out[ F_FLOOR_EXPLORED ] = floorExplored;
 
-		Hunger hunger = hero.buff( Hunger.class );
+		Hunger hunger = findExact( buffs, Hunger.class );
 		if (hunger != null){
 			out[ F_HUNGER ] = Math.min( 1f, hunger.hunger() / HUNGER_SCALE );
 			out[ F_STARVING ] = hero.isStarving() ? 1f : 0f;
 		}
 
-		out[ F_BLEEDING ]  = buffRemaining( hero, Bleeding.class, 600f );
-		out[ F_POISON ]    = buffRemaining( hero, Poison.class, 400f );
-		out[ F_BURNING ]   = buffRemaining( hero, Burning.class, 240f );
-		out[ F_COLD ]      = buffRemaining( hero, Chill.class, 300f );
+		out[ F_BLEEDING ]  = buffRemaining( buffs, Bleeding.class, 600f );
+		out[ F_POISON ]    = buffRemaining( buffs, Poison.class, 400f );
+		out[ F_BURNING ]   = buffRemaining( buffs, Burning.class, 240f );
+		out[ F_COLD ]      = buffRemaining( buffs, Chill.class, 300f );
 		out[ F_ROOTED ]    = hero.rooted ? 1f : 0f;
-		out[ F_BLINDED ]   = hero.buff( Blindness.class ) != null ? 1f : 0f;
+		out[ F_BLINDED ]   = findExact( buffs, Blindness.class ) != null ? 1f : 0f;
 		out[ F_PARALYSED ] = Math.min( 1f, hero.paralysed / 20f );
-		out[ F_DOOM ]      = buffRemaining( hero, Doom.class, 30f );
+		out[ F_DOOM ]      = buffRemaining( buffs, Doom.class, 30f );
 
-		out[ F_ARMOR_TIER ] = hero.belongings.armor() != null
-				? hero.belongings.armor().tier / 6f : 0f;
-		out[ F_WEAPON_TIER ] = hero.belongings.weapon() instanceof MeleeWeapon
-				? ((MeleeWeapon) hero.belongings.weapon()).tier / 6f : 0f;
+		Armor armor = hero.belongings.armor();
+		out[ F_ARMOR_TIER ] = armor != null ? armor.tier / 6f : 0f;
+		Object weapon = hero.belongings.weapon();
+		out[ F_WEAPON_TIER ] = weapon instanceof MeleeWeapon ? ((MeleeWeapon) weapon).tier / 6f : 0f;
 	}
 
 
-	private static float buffRemaining( Hero hero, Class<? extends Buff> type, float scale ){
-		Buff buff = hero.buff( type );
+	private static float buffRemaining( Buff[] buffs, Class<? extends Buff> type, float scale ){
+		Buff buff = findExact( buffs, type );
 		if (buff == null) return 0f;
 		return Math.min( 1f, Math.max( 0f, buff.cooldown() ) / scale );
 	}

@@ -59,6 +59,15 @@ final class Surroundings {
 		return -1;
 	}
 
+	static int visibleEnemyCount(){
+		int count = 0;
+		for (Mob mob : Dungeon.level.mobs){
+			if (mob.alignment == Char.Alignment.ENEMY && mob.isAlive() && mob.invisible == 0
+					&& Dungeon.level.heroFOV[ mob.pos ]) count++;
+		}
+		return count;
+	}
+
 	static int enemyTarget( int index ){
 		int hero = Dungeon.hero.pos;
 		java.util.List< Integer > cells = new java.util.ArrayList<>();
@@ -211,8 +220,24 @@ final class Surroundings {
 
 	static boolean adjacentMob(){
 		Hero hero = Dungeon.hero;
-		for (Mob mob : hero.getVisibleEnemies()){
+		int count = hero.visibleEnemies();
+		for (int i = 0; i < count; i++){
+			Mob mob = hero.visibleEnemy( i );
 			if (mob.isAlive() && Dungeon.level.adjacent( hero.pos, mob.pos )) return true;
+		}
+		return false;
+	}
+
+	static boolean adjacentInteractable(){
+		for (int o = 1; o < TARGET_COUNT; o++){
+			int cell = targetCell( o );
+			if (!insideMap( cell )) continue;
+			if (Actor.findChar( cell ) instanceof NPC) return true;
+			if (Dungeon.level.heaps.get( cell ) != null) return true;
+			if (Dungeon.level.getTransition( cell ) != null) return true;
+			int terrain = Dungeon.level.map[ cell ];
+			for (int t : LOCKED_DOOR_TERRAINS) if (terrain == t) return true;
+			if (terrain == Terrain.ALCHEMY) return true;
 		}
 		return false;
 	}

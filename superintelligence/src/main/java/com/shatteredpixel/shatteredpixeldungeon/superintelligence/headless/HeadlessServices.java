@@ -56,6 +56,7 @@ public class HeadlessServices {
 		com.watabou.utils.FileUtils.setDefaultFileProperties(
 				com.badlogic.gdx.Files.FileType.Local, "" );
 
+		com.shatteredpixel.shatteredpixeldungeon.Dungeon.skipGameSave = !files.savingEnabled;
 		installed = true;
 	}
 
@@ -68,7 +69,10 @@ public class HeadlessServices {
 	}
 
 	public static void disableSaving( boolean disabled ){
-		if (files != null) files.savingEnabled = !disabled;
+		if (files != null){
+			files.savingEnabled = !disabled;
+			com.shatteredpixel.shatteredpixeldungeon.Dungeon.skipGameSave = disabled;
+		}
 	}
 
 	public static boolean savingEnabled(){

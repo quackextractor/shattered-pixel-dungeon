@@ -254,6 +254,14 @@ public class Group extends Gizmo {
 		return found;
 	}
 
+	public synchronized int memberCount() {
+		return length;
+	}
+
+	public synchronized Gizmo memberAt( int index ) {
+		return index >= 0 && index < length ? members.get( index ) : null;
+	}
+
 	public synchronized int countLiving() {
 		
 		int count = 0;

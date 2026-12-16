@@ -419,6 +419,7 @@ public float[] actionMask(){ return actionMask; }
 		System.arraycopy( targets, 0, targetLogits, 0, Math.min( targets.length, targetLogits.length ) );
 	}
 	public float[] grid(){ return encoder.grid(); }
+	public byte[] gridPacked(){ return encoder.packed(); }
 	public int[] gridTouched(){ return encoder.touched(); }
 	public int gridTouchedCount(){ return encoder.touchedCount(); }
 	public float[] inventory(){ return encoder.inventory(); }
@@ -441,9 +442,7 @@ public float[] actionMask(){ return actionMask; }
 		Travel.invalidate();
 		mapper.actionMask( mode, actionMask );
 		mapper.slotMask( mode, slotMask );
-		for (int i = 0; i < targetMask.length; i++){
-			targetMask[ i ] = mapper.targetMask( mode, i ) ? 1f : 0f;
-		}
+		mapper.fillTargetMask( mode, targetMask );
 		if (mode != EnvMode.WORLD && mode != EnvMode.TARGETING) slotMask[ ActionMapper.cancelSlot( slotMask.length ) ] = actionMask[ Action.CANCEL.index ];
 		boolean slotUse = mode == EnvMode.INVENTORY || (mode == EnvMode.SLOT && slotVerb == Action.USE);
 		if ((mode == EnvMode.SLOT || slotUse) && GameScene.answerableSelector() == null){

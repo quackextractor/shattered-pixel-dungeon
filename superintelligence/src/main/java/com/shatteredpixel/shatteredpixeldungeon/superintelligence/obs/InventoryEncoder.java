@@ -38,8 +38,18 @@ public class InventoryEncoder {
 
 	private InventoryEncoder() {}
 
+	private static final ClassValue<Float> TYPE_INDEX = new ClassValue<Float>() {
+		@Override
+		protected Float computeValue( Class<?> type ){
+			return (type.getName().hashCode() & Integer.MAX_VALUE) / (float) Integer.MAX_VALUE;
+		}
+	};
+
 	public static void encode( List<Item> slots, float[] out, int maxSlots ){
 		Hero hero = Dungeon.hero;
+		Belongings b = hero.belongings;
+		Item weapon = b.weapon(), armor = b.armor(), artifact = b.artifact(),
+				misc = b.misc(), ring = b.ring(), second = b.secondWep();
 
 		for (int i = 0; i < maxSlots; i++){
 			int base = i * FEATURES_PER_SLOT;
@@ -51,25 +61,28 @@ public class InventoryEncoder {
 				continue;
 			}
 
+			float upgraded = item.visiblyUpgraded();
+			boolean identified = item.isIdentified();
 			out[ base + F_PRESENT ]     = 1f;
 			out[ base + F_TYPE_EMBED ]  = typeIndex( item );
 			out[ base + F_CATEGORY ]    = category( item );
-			out[ base + F_LEVEL ]       = item.visiblyUpgraded();
-			out[ base + F_UPGRADE ]     = item.visiblyUpgraded();
+			out[ base + F_LEVEL ]       = upgraded;
+			out[ base + F_UPGRADE ]     = upgraded;
 			out[ base + F_QUANTITY ]    = item.quantity();
 			out[ base + F_VALUE ]       = Math.min( 1000f, item.value() ) / 1000f;
 			out[ base + F_CURSED ]      = item.visiblyCursed() ? 1f : 0f;
 			out[ base + F_CURSED_KNOWN]= item.cursedKnown ? 1f : 0f;
 			out[ base + F_LEVEL_KNOWN ] = item.levelKnown ? 1f : 0f;
-			out[ base + F_IDENTIFIED ]  = item.isIdentified() ? 1f : 0f;
-			out[ base + F_EQUIPPED ]    = isEquipped( hero, item ) ? 1f : 0f;
+			out[ base + F_IDENTIFIED ]  = identified ? 1f : 0f;
+			out[ base + F_EQUIPPED ]    = item == weapon || item == armor || item == artifact
+					|| item == misc || item == ring || item == second ? 1f : 0f;
 			out[ base + F_TARGETS ]     = item.usesTargeting ? 1f : 0f;
-			out[ base + F_KNOWN_KIND ]  = knownKindIndex( item );
+			out[ base + F_KNOWN_KIND ]  = knownKindIndex( item, identified );
 		}
 	}
 
 	private static float typeIndex( Item item ){
-		return (visibleClass( item ).getName().hashCode() & Integer.MAX_VALUE) / (float) Integer.MAX_VALUE;
+		return TYPE_INDEX.get( visibleClass( item ) );
 	}
 
 	private static Class<?> visibleClass( Item item ){
@@ -92,20 +105,10 @@ public class InventoryEncoder {
 		return 0;
 	}
 
-	private static float knownKindIndex( Item item ){
+	private static float knownKindIndex( Item item, boolean identified ){
 		if (item.icon == -1) return 0f;
-		boolean shown = item.isIdentified() || (item instanceof Ring && ((Ring) item).isKnown());
+		boolean shown = identified || (item instanceof Ring && ((Ring) item).isKnown());
 		return shown ? item.icon + 1 : 0f;
-	}
-
-	private static boolean isEquipped( Hero hero, Item item ){
-		Belongings b = hero.belongings;
-		return item == b.weapon()
-				|| item == b.armor()
-				|| item == b.artifact()
-				|| item == b.misc()
-				|| item == b.ring()
-				|| item == b.secondWep();
 	}
 
 	static {

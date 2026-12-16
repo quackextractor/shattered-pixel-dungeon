@@ -54,6 +54,79 @@ public class Policy {
 	}
 
 
+	public static int sample( float[] logits, float[] mask, Random rng, float temperature, float[] logProbabilityOut ){
+		if (temperature != 1f){
+			float[] scaled = new float[ logits.length ];
+			float scale = temperature > 0f ? 1f / temperature : 1e6f;
+			for (int i = 0; i < logits.length; i++) scaled[ i ] = logits[ i ] * scale;
+			logits = scaled;
+		}
+		float max = Float.NEGATIVE_INFINITY;
+		boolean any = false;
+		for (int i = 0; i < logits.length; i++){
+			if (mask[ i ] > 0.5f){
+				any = true;
+				if (logits[ i ] > max ) max = logits[ i ];
+			}
+		}
+		if (!any){
+			logProbabilityOut[ 0 ] = (float) Math.log( 1e-8f );
+			return 0;
+		}
+		double total = 0;
+		for (int i = 0; i < logits.length; i++){
+			if (mask[ i ] > 0.5f) total += Math.exp( logits[ i ] - max );
+		}
+		double target = rng.nextDouble() * total;
+		double cumulative = 0;
+		int chosen = -1;
+		double chosenExp = 0;
+		for (int i = 0; i < logits.length; i++){
+			if (mask[ i ] <= 0.5f) continue;
+			double e = Math.exp( logits[ i ] - max );
+			cumulative += e;
+			if (chosen < 0 && cumulative >= target ){
+				chosen = i;
+				chosenExp = e;
+			}
+		}
+		if (chosen < 0){
+			for (int i = logits.length - 1; i >= 0; i--){
+				if (mask[ i ] > 0.5f){
+					chosen = i;
+					chosenExp = Math.exp( logits[ chosen ] - max );
+					break;
+				}
+			}
+		}
+		float probability = (float) (chosenExp / total);
+		logProbabilityOut[ 0 ] = (float) Math.log( Math.max( probability, 1e-8f ) );
+		return chosen;
+	}
+
+
+	public static float logProbability( float[] logits, float[] mask, int chosen, float temperature ){
+		float scale = temperature == 1f ? 1f : (temperature > 0f ? 1f / temperature : 1e6f);
+		float max = Float.NEGATIVE_INFINITY;
+		for (int i = 0; i < logits.length; i++){
+			if (mask[ i ] > 0.5f){
+				float v = temperature == 1f ? logits[ i ] : logits[ i ] * scale;
+				if (v > max) max = v;
+			}
+		}
+		double total = 0;
+		for (int i = 0; i < logits.length; i++){
+			if (mask[ i ] > 0.5f){
+				float v = temperature == 1f ? logits[ i ] : logits[ i ] * scale;
+				total += Math.exp( v - max );
+			}
+		}
+		float v = temperature == 1f ? logits[ chosen ] : logits[ chosen ] * scale;
+		float probability = total > 0 ? (float) (Math.exp( v - max ) / total) : 0f;
+		return (float) Math.log( Math.max( probability, 1e-8f ) );
+	}
+
+
 	public static void probabilities( float[] logits, float[] mask, float[] out ){
 		float max = Float.NEGATIVE_INFINITY;
 		for (int i = 0; i < logits.length; i++){
