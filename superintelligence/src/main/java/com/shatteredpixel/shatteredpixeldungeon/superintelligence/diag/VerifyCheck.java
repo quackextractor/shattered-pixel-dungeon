@@ -60,9 +60,20 @@ public class VerifyCheck {
 				new com.shatteredpixel.shatteredpixeldungeon.superintelligence.policy.ScriptedPolicy(
 						env.mapper(), 7 );
 
+		int slotSteps = 0;
 		while (env.running() && replay.length() < 120){
-			com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Action action =
-					policy.choose( env, slot );
+			com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Action action;
+			if (slotSteps < 2 && env.mode() == com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.EnvMode.WORLD
+					&& env.actionMask()[ com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Action.OPEN_INVENTORY.index ] > 0.5f){
+				slot[ 0 ] = 0;
+				action = com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Action.OPEN_INVENTORY;
+			} else {
+				action = policy.choose( env, slot );
+			}
+			if (env.mode() == com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.EnvMode.SLOT
+					|| env.mode() == com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.EnvMode.INVENTORY){
+				slotSteps++;
+			}
 			recorder.record( action, slot[ 0 ], env.mode() );
 			float reward = (float) env.step( action, slot[ 0 ] );
 			recorder.afterStep( env.heroPosition(), reward, env.lastStepActed() ? 1 : 0 );

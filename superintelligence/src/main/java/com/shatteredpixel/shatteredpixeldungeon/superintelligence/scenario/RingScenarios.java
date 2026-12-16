@@ -37,14 +37,14 @@ final class RingScenarios {
 		List< Scenario > all = new ArrayList<>();
 		all.add( ring( RingOfArcana.class, 1, () -> RingOfArcana.enchantPowerMultiplier( Dungeon.hero )));
 		all.add( ring( RingOfElements.class, -1, () -> RingOfElements.resist( Dungeon.hero, Burning.class )));
-		all.add( ring( RingOfEnergy.class, 1, () -> RingOfEnergy.wandChargeMultiplier( Dungeon.hero )));
+		all.add( ring( RingOfEnergy.class, 1, () -> RingOfEnergy.rechargeSpeedMultiplier( Dungeon.hero )));
 		all.add( ring( RingOfEvasion.class, 1, () -> RingOfEvasion.evasionMultiplier( Dungeon.hero )));
 		all.add( force() );
 		all.add( ring( RingOfFuror.class, 1, () -> RingOfFuror.attackSpeedMultiplier( Dungeon.hero )));
 		all.add( ring( RingOfHaste.class, 1, () -> RingOfHaste.speedMultiplier( Dungeon.hero )));
 		all.add( ring( RingOfMight.class, 1, () -> RingOfMight.strengthBonus( Dungeon.hero )));
 		all.add( ring( RingOfSharpshooting.class, 1, () -> RingOfSharpshooting.levelDamageBonus( Dungeon.hero )));
-		all.add( ring( RingOfTenacity.class, -1, ( world, kit ) -> kit.health( 500, 1000 ), () -> RingOfTenacity.damageMultiplier( Dungeon.hero )));
+		all.add( ring( RingOfTenacity.class, -1, ( world, kit ) -> kit.health( 500, 1000 ), () -> RingOfTenacity.effectiveDamageMultiplier( Dungeon.hero )));
 		all.add( ring( RingOfWealth.class, 1, () -> RingOfWealth.dropChanceMultiplier( Dungeon.hero )));
 		return all;
 	}
@@ -71,10 +71,19 @@ final class RingScenarios {
 			kit.hero().belongings.weapon = null;
 		}, 0, "equipping the +" + LEVEL + " RingOfForce raised neither its bonus nor the unarmed mean damage by 1", () -> {
 			Ring ring = Dungeon.hero.belongings.getItem( RingOfForce.class );
-			int bonus = RingOfForce.armedDamageBonus( Dungeon.hero );
+			int bonus = forceBonus();
 			float damage = meanDamage();
-			return () -> ring.isEquipped( Dungeon.hero ) && RingOfForce.armedDamageBonus( Dungeon.hero ) > bonus && meanDamage() > damage + 1f;
+			return () -> ring.isEquipped( Dungeon.hero ) && forceBonus() > bonus && meanDamage() > damage + 1f;
 		}).covers();
+	}
+
+	private static int forceBonus(){
+		Random.pushGenerator( DAMAGE_SAMPLE_SEED );
+		try {
+			return RingOfForce.armedDamageBonus( Dungeon.hero, Dungeon.hero.belongings.weapon );
+		} finally {
+			Random.popGenerator();
+		}
 	}
 
 	private static float meanDamage(){

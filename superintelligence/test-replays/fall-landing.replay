@@ -4,42 +4,125 @@ seed=SWEEP-1
 hero=DUELIST
 challenges=0
 generation=0
-score=-2903.5
+score=-2719.0
 depth=22
-turns=24
-turn_limit=1500
+turns=96
+turn_limit=1800
 max_slots=96
 allow_equipping=true
 turn_limit_total=40000
 stall_limit=120
 free_step_budget=250
 actor_step_limit=20000
+travel_rules=5
 termination=DEATH
 reward_profile=default
 group=scenario
 scenario=sweep.duelist.d22.1
-steps=23
+steps=105
 playback=ok
-MOVE_N 0 WORLD 1769 -1.0  20 1.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 2 4416672763248560218 1
-REST 0 WORLD 1769 -1.0  20 2.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 4 -6404703270908822650 1
-OPEN_INVENTORY 0 WORLD 1769 -0.5  20 2.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 4 -6404703270908822650 1
-USE 3 INVENTORY 1769 -0.5 ThrowingSpike:1@0,Waterskin:2@2 20 2.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 4 -6404703270908822650 1
-INTERACT 0 WORLD 400 -1.0  20 0.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 5 -4695082184927372937 1
-SEARCH 0 WORLD 400 -2.0  20 2.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 16 8030997276232983015 1
-REST 0 WORLD 400 -1.0  20 3.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 16 8030997276232983015 1
-DROP 0 WORLD 400 -0.5  20 3.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 16 8030997276232983015 1
-CANCEL 95 SLOT 400 -0.5 ThrowingSpike:1@0,Waterskin:2@2 20 3.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 16 8030997276232983015 1
-MOVE_E 0 WORLD 401 -1.0  20 4.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 19 -2135747252071425011 1
-USE 0 WORLD 401 -0.5  20 4.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 19 -2135747252071425011 1
-USE 3 SLOT 401 -0.5 ThrowingSpike:1@0,Waterskin:2@2 20 4.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 19 -2135747252071425011 1
-MOVE_NE 0 WORLD 366 -1.0  20 5.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 22 1975374633488899035 1
-USE 0 WORLD 366 -0.5  20 5.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 22 1975374633488899035 1
-USE 0 SLOT 366 -291.0 ThrowingSpike:1@0,Waterskin:2@2 20 8.0 ThrowingSpike:1,VelvetPouch():1,Waterskin:1 26 3937611563877383968 1
-OPEN_INVENTORY 0 WORLD 366 -0.5  20 8.0 ThrowingSpike:1,VelvetPouch():1,Waterskin:1 26 3937611563877383968 1
-USE 3 INVENTORY 366 0.0 ThrowingSpike:1@0,Waterskin:2@1 20 8.0 ThrowingSpike:1,VelvetPouch():1,Waterskin:1 26 3937611563877383968 1
-USE 7 TARGETING 366 -0.5  20 8.0 ThrowingSpike:1,VelvetPouch():1,Waterskin:1 26 3937611563877383968 1
-MOVE_S 0 WORLD 402 -1.0  20 9.0 ThrowingSpike:1,VelvetPouch():1,Waterskin:1 29 -3810906578875598508 1
-TRAVEL_ITEM 0 WORLD 437 -1.0  20 10.0 ThrowingSpike:1,VelvetPouch():1,Waterskin:1 30 9214822433888537206 1
-MOVE_S 0 WORLD 437 -0.5  20 10.0 ThrowingSpike:1,VelvetPouch():1,Waterskin:1 30 9214822433888537206 1
-MENU_SELECT 0 MENU 437 -0.5  20 10.0 ThrowingSpike:1,VelvetPouch():1,Waterskin:1 30 9214822433888537206 1
-MOVE_W 0 WORLD 446 -4395.0  0 0.0 ThrowingSpike:1,VelvetPouch():1,Waterskin:1 -1 0 1
+MOVE_S 0 WORLD 1847 -1.0  20 1.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 2 4416672763248560218 1
+REST 0 WORLD 1847 -1.0  20 2.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 6 -5413720264984302180 1
+REST 0 WORLD 1847 -1.0  20 3.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 6 -5413720264984302180 1
+INTERACT 0 WORLD 400 -1.0  20 0.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 7 4813567742465817120 1
+TALENT 0 WORLD 400 -0.5  20 0.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 7 4813567742465817120 1
+MENU_SELECT 8 TALENT 400 -0.5  20 0.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 7 4813567742465817120 1
+MOVE_NW 0 WORLD 363 -1.0  20 1.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 11 -4069168019033359926 1
+DROP 0 WORLD 363 -0.5  20 1.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 11 -4069168019033359926 1
+CANCEL 95 SLOT 363 -0.5 ThrowingSpike:1@0,Waterskin:2@2 20 1.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 11 -4069168019033359926 1
+MOVE_SE 0 WORLD 1808 -1.0  20 0.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 31 6706216384616629953 1
+MOVE_S 0 WORLD 1847 -1.0  20 1.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 32 3253642919084154483 1
+MOVE_SW 0 WORLD 1885 -1.0  20 2.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 33 -1119884902955368603 1
+ITEM_MENU 0 WORLD 1885 -0.5  20 2.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 33 -1119884902955368603 1
+ITEM_MENU 4 SLOT 1885 0.0 ThrowingSpike:1@0,Waterskin:2@2 20 2.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 33 -1119884902955368603 1
+MENU_SELECT 2 MENU 1885 -1.0  20 3.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 33 -1119884902955368603 1
+TRAVEL_EXPLORE 0 WORLD 1886 -1.0  20 4.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 34 7436727004672255217 1
+MOVE_S 0 WORLD 1925 -1.0  20 5.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 35 4496186577265111511 1
+MOVE_E 0 WORLD 1926 -1.0  20 6.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 36 -7218613915376238755 1
+WAIT 0 WORLD 1926 -1.0  20 7.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 36 -7218613915376238755 1
+MOVE_N 0 WORLD 1887 -1.0  20 8.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 37 6111158582583776489 1
+TALENT 0 WORLD 1887 -0.5  20 8.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 37 6111158582583776489 1
+MENU_SELECT 3 TALENT 1887 -0.5  20 8.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 37 6111158582583776489 1
+MOVE_S 0 WORLD 1926 -1.0  20 9.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 38 8535912032507420693 1
+WAIT 0 WORLD 1926 -1.0  20 10.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 38 8535912032507420693 1
+THROW 0 WORLD 1926 -0.5  20 10.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 38 8535912032507420693 1
+THROW 0 SLOT 1926 0.0 Rapier:0@0,ThrowingSpike:1@1,Waterskin:2@3 20 10.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 38 8535912032507420693 1
+USE 8 TARGETING 1926 -1.0  20 11.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 38 8535912032507420693 1
+TRAVEL_ITEM 0 WORLD 1886 -2.0  20 13.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 39 -3687581702161339940 1
+MOVE_N 0 WORLD 1847 -1.0  20 14.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 40 -203689494831833006 1
+OPEN_INVENTORY 0 WORLD 1847 -0.5  20 14.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 40 -203689494831833006 1
+USE 3 INVENTORY 1847 -0.5 ThrowingSpike:1@1,Waterskin:2@3 20 14.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 40 -203689494831833006 1
+MOVE_SE 0 WORLD 1887 -1.0  20 15.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 41 7326903138621122594 1
+MOVE_NW 0 WORLD 1847 -1.0  20 16.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 42 6732448103469697626 1
+MOVE_SW 0 WORLD 1885 -1.0  20 17.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 43 6859749785015826308 1
+DROP 0 WORLD 1885 -0.5  20 17.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 43 6859749785015826308 1
+DROP 4 SLOT 1885 -1.0 ThrowingSpike:1@1,Waterskin:2@3 20 18.0 Food:1,Rapier:1,ThrowingSpike:1,Waterskin:1 43 6859749785015826308 1
+MOVE_E 0 WORLD 1886 -1.0  20 19.0 Food:1,Rapier:1,ThrowingSpike:1,Waterskin:1 44 -5777913219744964328 1
+TRAVEL_ITEM 0 WORLD 1885 -2.0  20 21.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 47 -7533701789384123404 1
+TRAVEL_EXPLORE 0 WORLD 1925 -1.0  20 22.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 50 1697957811856254104 1
+DROP 0 WORLD 1925 -0.5  20 22.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 50 1697957811856254104 1
+CANCEL 95 SLOT 1925 -0.5 ThrowingSpike:1@1,Waterskin:2@3 20 22.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 50 1697957811856254104 1
+MOVE_E 0 WORLD 1926 -1.0  20 23.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 51 4509417474723675061 1
+SEARCH 0 WORLD 1926 -2.0  20 25.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 55 2252410975532070971 1
+OPEN_INVENTORY 0 WORLD 1926 -0.5  20 25.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 55 2252410975532070971 1
+CANCEL 95 INVENTORY 1926 -0.5 ThrowingSpike:1@1,Waterskin:2@3 20 25.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 55 2252410975532070971 1
+WAIT 0 WORLD 1926 -1.0  20 26.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 55 2252410975532070971 1
+THROW 0 WORLD 1926 -0.5  20 26.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 55 2252410975532070971 1
+THROW 3 SLOT 1926 0.0 ThrowingSpike:1@1,Waterskin:2@3 20 26.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 55 2252410975532070971 1
+USE 7 TARGETING 1926 -1.0  20 27.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1 55 2252410975532070971 1
+MOVE_N 0 WORLD 1887 -1.0  20 28.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1 56 5550498302230612105 1
+REST 0 WORLD 1887 -1.0  20 29.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1 56 5550498302230612105 1
+OPEN_INVENTORY 0 WORLD 1887 -0.5  20 29.0 Food:1,Rapier:1,ThrowingSpike:1,VelvetPouch():1 56 5550498302230612105 1
+USE 0 INVENTORY 1887 -0.5 ThrowingSpike:1@1 20 29.0 Food:1,ThrowingSpike:1,VelvetPouch():1 56 5550498302230612105 1
+TRAVEL_ITEM 0 WORLD 1925 -2.0  20 31.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 59 3537164095510779861 1
+DROP 0 WORLD 1925 -0.5  20 31.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 59 3537164095510779861 1
+DROP 1 SLOT 1925 -1.0 ThrowingSpike:1@0 20 32.0 Food:1,VelvetPouch():1,Waterskin:1 59 3537164095510779861 1
+TRAVEL_EXPLORE 0 WORLD 1964 -1.0  20 33.0 Food:1,VelvetPouch():1,Waterskin:1 60 -1538314622403986801 1
+WAIT 0 WORLD 1964 -1.0  20 34.0 Food:1,VelvetPouch():1,Waterskin:1 60 -1538314622403986801 1
+MOVE_N 0 WORLD 1925 -2.0  20 36.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 61 4454403871064604161 1
+WAIT 0 WORLD 1925 -1.0  20 37.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 61 4454403871064604161 1
+WAIT 0 WORLD 1925 -1.0  20 38.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 61 4454403871064604161 1
+REST 0 WORLD 1925 -1.0  20 39.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 61 4454403871064604161 1
+ITEM_MENU 0 WORLD 1925 -0.5  20 39.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 61 4454403871064604161 1
+ITEM_MENU 1 SLOT 1925 0.0  20 39.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 61 4454403871064604161 1
+MENU_SELECT 1 MENU 1925 0.0  20 39.0 Food:1,ThrowingSpike:1,VelvetPouch():1,Waterskin:1 61 4454403871064604161 1
+USE 5 TARGETING 1925 -1.0  20 40.0 ThrowingSpike:1,VelvetPouch():1,Waterskin:1 61 4454403871064604161 1
+SEARCH 0 WORLD 1925 -2.0  20 42.0 ThrowingSpike:1,VelvetPouch():1,Waterskin:1 61 4454403871064604161 1
+REST 0 WORLD 1925 -1.0  20 43.0 ThrowingSpike:1,VelvetPouch():1,Waterskin:1 61 4454403871064604161 1
+DROP 0 WORLD 1925 -0.5  20 43.0 ThrowingSpike:1,VelvetPouch():1,Waterskin:1 61 4454403871064604161 1
+DROP 2 SLOT 1925 -1.0  20 44.0 ThrowingSpike:1,Waterskin:1 61 4454403871064604161 1
+TRAVEL_EXPLORE 0 WORLD 1964 -2.0  20 46.0 Food:1,ThrowingSpike:1,Waterskin:1 62 8974840902359345707 1
+THROW 0 WORLD 1964 -0.5  20 46.0 Food:1,ThrowingSpike:1,Waterskin:1 62 8974840902359345707 1
+THROW 1 SLOT 1964 0.0  20 46.0 Food:1,ThrowingSpike:1,Waterskin:1 62 8974840902359345707 1
+USE 6 TARGETING 1964 -1.0  20 47.0 ThrowingSpike:1,Waterskin:1 63 7643336145931495185 1
+USE 0 WORLD 1964 -0.5  20 47.0 ThrowingSpike:1,Waterskin:1 63 7643336145931495185 1
+USE 0 SLOT 1964 0.0  20 47.0 ThrowingSpike:1,Waterskin:1 63 7643336145931495185 1
+USE 7 TARGETING 1964 -1.0  20 48.0 ThrowingSpike:1,Waterskin:1 64 7204488300709617712 1
+DROP 0 WORLD 1964 -0.5  20 48.0 ThrowingSpike:1,Waterskin:1 64 7204488300709617712 1
+DROP 0 SLOT 1964 -1.0  20 49.0 Waterskin:1 64 7204488300709617712 1
+TALENT 0 WORLD 1964 -0.5  20 49.0 Waterskin:1 64 7204488300709617712 1
+MENU_SELECT 6 TALENT 1964 -0.5  20 49.0 Waterskin:1 64 7204488300709617712 1
+TRAVEL_ITEM 0 WORLD 1964 -1.0  20 50.0 ThrowingSpike:1,Waterskin:1 65 2698727363896261135 1
+SEARCH 0 WORLD 1964 -2.0  20 52.0 ThrowingSpike:1,Waterskin:1 67 1878081860549503752 1
+WAIT 0 WORLD 1964 -1.0  20 53.0 ThrowingSpike:1,Waterskin:1 67 1878081860549503752 1
+THROW 0 WORLD 1964 -0.5  20 53.0 ThrowingSpike:1,Waterskin:1 67 1878081860549503752 1
+THROW 0 SLOT 1964 0.0  20 53.0 ThrowingSpike:1,Waterskin:1 67 1878081860549503752 1
+CANCEL 0 TARGETING 1964 -0.5  20 53.0 ThrowingSpike:1,Waterskin:1 67 1878081860549503752 1
+SEARCH 0 WORLD 1964 -2.0  20 55.0 ThrowingSpike:1,Waterskin:1 67 1878081860549503752 1
+TRAVEL_EXPLORE 0 WORLD 2004 -1.0  20 56.0 ThrowingSpike:1,Waterskin:1 68 -7730625514837987656 1
+MOVE_NW 0 WORLD 1964 -2.0  20 58.0 Food:1,ThrowingSpike:1,Waterskin:1 69 8628276002390455943 1
+DROP 0 WORLD 1964 -0.5  20 58.0 Food:1,ThrowingSpike:1,Waterskin:1 69 8628276002390455943 1
+DROP 0 SLOT 1964 -1.0  20 59.0 Food:1,Waterskin:1 69 8628276002390455943 1
+MOVE_E 0 WORLD 1965 -1.0  20 60.0 Food:1,Waterskin:1 70 725032339927309063 1
+MOVE_W 0 WORLD 1964 -2.0  20 62.0 Food:1,ThrowingSpike:1,Waterskin:1 71 5735666417579109472 1
+ITEM_MENU 0 WORLD 1964 -0.5  20 62.0 Food:1,ThrowingSpike:1,Waterskin:1 71 5735666417579109472 1
+ITEM_MENU 1 SLOT 1964 0.0  20 62.0 Food:1,ThrowingSpike:1,Waterskin:1 71 5735666417579109472 1
+MENU_SELECT 2 MENU 1964 -219.0  20 65.0 ThrowingSpike:1,Waterskin:1 71 5735666417579109472 1
+TALENT 0 WORLD 1964 -0.5  20 65.0 ThrowingSpike:1,Waterskin:1 71 5735666417579109472 1
+MENU_SELECT 7 TALENT 1964 -0.5  20 65.0 ThrowingSpike:1,Waterskin:1 71 5735666417579109472 1
+TRAVEL_ITEM 0 WORLD 1925 -1.0  20 66.0 ThrowingSpike:1,Waterskin:1 72 -2602630795735571664 1
+USE 0 WORLD 1925 -0.5  20 66.0 ThrowingSpike:1,Waterskin:1 72 -2602630795735571664 1
+USE 2 SLOT 1925 0.0  20 66.0 ThrowingSpike:1,Waterskin:1 72 -2602630795735571664 1
+USE 4 TARGETING 1925 -0.5  20 66.0 ThrowingSpike:1,Waterskin:1 72 -2602630795735571664 1
+MOVE_E 0 WORLD 1926 -1.0  20 67.0 ThrowingSpike:1,Waterskin:1 74 191671474956346136 1
+REST 0 WORLD 1926 -4211.0  0 0.0 ThrowingSpike:1,Waterskin:1 -1 0 1

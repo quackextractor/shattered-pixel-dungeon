@@ -120,7 +120,7 @@ final class TalentTier3 {
 				d.require( !alive.isEmpty(), "ran out of rats before the combo was built" );
 				d.move( alive.get( 0 ).pos );
 			}
-			TalentTier3.clobber( d );
+			TalentTier3.clobber( d, sturdyRat().pos );
 		}, () -> {
 			Rat target = sturdyRat();
 			return () -> target.buff( com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Vertigo.class ) != null;
@@ -132,12 +132,21 @@ final class TalentTier3 {
 		comboMove( d, 0 );
 	}
 
+	static void clobber( Driver d, int target ){
+		comboMove( d, 0, target );
+	}
+
 	static void comboMove( Driver d, int option ){
+		comboMove( d, option, -1 );
+	}
+
+	private static void comboMove( Driver d, int option, int target ){
 		d.indicator();
 		d.require( d.env().mode() == EnvMode.MENU, "the combo move list did not open: " + d.env().mode() );
 		d.menu( option );
 		d.require( d.env().mode() == EnvMode.TARGETING, "the combo move asked for no target: " + d.env().mode() );
-		d.aimNearest();
+		if (target >= 0) d.step( Action.USE, d.direction( target ));
+		else d.aimNearest();
 		d.waitFor( () -> hero().ready, 6 );
 	}
 

@@ -79,13 +79,7 @@ final class EnchantScenarios {
 		all.add( proc( "enchant.Chilling", Chilling.class, TARGET, ratGains( Chill.class ), "the chilling weapon never chilled the rat" ));
 		all.add( proc( "enchant.Corrupting", Corrupting.class, pack( 3, 1 ), () -> EnchantScenarios::corrupted,
 				"no rat killed by the corrupting weapon rose as a corrupted ally" ));
-		all.add( proc( "enchant.Crystal", Crystal.class, ( world, kit ) -> {
-			((Crystal) weapon().enchantment).setDurability( 50 );
-			TARGET.build( world, kit );
-		}, () -> {
-			float worn = durability();
-			return () -> durability() > worn;
-		}, "the crystal weapon never repaired above its starting durability" ));
+		all.add( crystal() );
 		all.add( proc( "enchant.Elastic", Elastic.class, ( world, kit ) -> rat( world, world.adjacentFreeWithRoomBehind( 2 ), TARGET_HP ), () -> {
 			Mob rat = PotionScenarios.rat();
 			return () -> rat.isAlive() && !Dungeon.level.adjacent( Dungeon.hero.pos, rat.pos );
@@ -159,6 +153,29 @@ final class EnchantScenarios {
 					d.require( !holds.getAsBoolean(), "the " + type.getSimpleName() + " effect held before the first attack" );
 					d.expect( d.until( holds, ATTACKS, () -> strike( d )), failure );
 				} ).covers( type );
+	}
+
+	private static Scenario crystal(){
+		return new Scenario( "enchant.Crystal", "Crystal procs from a worn weapon", HeroClass.WARRIOR,
+				( world, kit ) -> {
+					world.clearMobs();
+					kit.sturdy();
+					Weapon weapon = weapon();
+					weapon.level( ENCHANT_LEVEL );
+					weapon.enchant( new Crystal() );
+					weapon.identify();
+					((Crystal) weapon.enchantment).setDurability( 50 );
+					TARGET.build( world, kit );
+				},
+				d -> {
+					for (int i = 0; i < ATTACKS && d.env().running(); i++){
+						strike( d );
+						if (Dungeon.hero.buff( Crystal.CrystalRepair.class ) != null && durability() < 50f) break;
+					}
+					float worn = durability();
+					d.expect( d.until( () -> durability() > worn, ATTACKS, () -> d.act( Action.WAIT )),
+							"the crystal weapon never repaired above its starting durability" );
+				} ).covers( Crystal.class );
 	}
 
 	private static void strike( Driver d ){

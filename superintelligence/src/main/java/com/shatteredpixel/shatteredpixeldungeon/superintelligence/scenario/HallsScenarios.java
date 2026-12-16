@@ -105,7 +105,7 @@ final class HallsScenarios {
 
 	private static Scenario fist( Class< ? extends YogFist > type, String name ){
 		return FoeFamily.fight( "halls.fist." + name, type, 1, 20, null,
-				"the " + name + " never hurt the hero" ).depth( BOSS_DEPTH );
+				"the " + name + " never hurt the hero", ( world, kit ) -> kit.hero().belongings.weapon.level( 15 ) ).depth( BOSS_DEPTH );
 	}
 
 	private static Scenario yogMinions(){

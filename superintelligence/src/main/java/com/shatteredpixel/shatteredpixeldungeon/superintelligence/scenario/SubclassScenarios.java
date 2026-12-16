@@ -144,6 +144,7 @@ final class SubclassScenarios {
 					Rat rat = world.mob( new Rat(), world.cellAtRange( 3, true ));
 					rat.HP = rat.HT = 1000;
 					rat.defenseSkill = 0;
+					rat.state = rat.PASSIVE;
 					Buff.affect( rat, Roots.class, 1000f );
 				},
 				d -> {

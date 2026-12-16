@@ -280,6 +280,7 @@ public class HeadlessServices {
 		@Override public Music newMusic(FileHandle file) { return SilentMusic.INSTANCE; }
 		@Override public boolean switchOutputDevice(String audioDeviceName) { return false; }
 		@Override public String[] getAvailableOutputDevices() { return new String[0]; }
+		@Override public void dispose() { }
 	}
 
 	public static class SilentSound implements Sound {

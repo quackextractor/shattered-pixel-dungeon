@@ -4,9 +4,9 @@ seed=mage-alt
 hero=MAGE
 challenges=0
 generation=0
-score=-2274.6499897018075
+score=-430.0000128149986
 depth=1
-turns=85
+turns=42
 turn_limit=150
 max_slots=96
 allow_equipping=true
@@ -14,10 +14,11 @@ turn_limit_total=40000
 stall_limit=120
 free_step_budget=250
 actor_step_limit=20000
-termination=DEATH
+travel_rules=0
+termination=TRUNCATED
 reward_profile=default
 group=
-steps=99
+steps=43
 playback=ok
 USE 0 WORLD 366 1.720001220703125  20 0.0 Food:1,VelvetPouch():1,Waterskin:1 0 0 1
 USE 3 SLOT 366 0.0 Waterskin:1@1 20 0.0 Food:1,VelvetPouch():1,Waterskin:1 0 0 1
@@ -43,78 +44,22 @@ MOVE_W 0 WORLD 248 3.2800002098083496  20 17.0 Food:1,VelvetPouch():1,Waterskin:
 MOVE_W 0 WORLD 247 3.209995985031128  20 18.0 Food:1,VelvetPouch():1,Waterskin:1 24 2699064698356949290 1
 MOVE_SW 0 WORLD 283 3.239999294281006  20 19.0 Food:1,VelvetPouch():1,Waterskin:1 25 9220046350021438750 1
 MOVE_SW 0 WORLD 319 5.269999027252197  20 20.0 Food:1,VelvetPouch():1,Waterskin:1 27 -3901502562987539091 1
-INTERACT 0 WORLD 319 -40.380001068115234  19 21.0 Food:1,VelvetPouch():1,Waterskin:1 40 7179815102751351740 1
-INTERACT 0 WORLD 319 149.6199951171875  19 22.0 Food:1,VelvetPouch():1,Waterskin:1 49 -7006668101127768081 1
-MOVE_SW 0 WORLD 355 3.4999985694885254  19 23.0 Food:1,VelvetPouch():1,Waterskin:1 50 2468748724272681293 1
-MOVE_SW 0 WORLD 391 3.079998016357422  19 24.0 Food:1,VelvetPouch():1,Waterskin:1 51 4113172359228959899 1
-MOVE_SW 0 WORLD 427 3.05999755859375  19 25.0 Food:1,VelvetPouch():1,Waterskin:1 52 -911390978970542939 1
-MOVE_S 0 WORLD 464 3.0400009155273438  19 26.0 Food:1,VelvetPouch():1,Waterskin:1 53 347158276928352270 1
-INTERACT 0 WORLD 502 77.52000427246094  19 28.0 Food:1,PotionOfInvisibility:1,VelvetPouch():1,Waterskin:1 54 -6016471450343346546 1
-INTERACT 0 WORLD 538 202.0  19 30.0 Food:1,PotionOfInvisibility:1,VelvetPouch():1,Waterskin:1 55 -3955148894641046972 1
-INTERACT 0 WORLD 575 2.979999542236328  20 32.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 56 -4891179097608798852 1
-MOVE_S 0 WORLD 612 3.359999179840088  20 33.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 57 -631841882684698105 1
-MOVE_SW 0 WORLD 648 3.1399986743927  20 34.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 58 -8626706726576313547 1
-MOVE_SW 0 WORLD 684 4.569998264312744  20 35.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 60 -6017301311541499227 1
-MOVE_SW 0 WORLD 720 3.800001621246338  20 36.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 62 -4467634734729030814 1
-INTERACT 0 WORLD 720 -0.5999984741210938  20 37.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 66 8416757983823649942 1
-INTERACT 0 WORLD 720 -0.5999984741210938  20 38.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 70 -1274969993994367166 1
-INTERACT 0 WORLD 720 -160.60000610351562  16 39.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 91 6379485122721300783 1
-INTERACT 0 WORLD 720 -40.599998474121094  15 40.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 112 -8212543069632268908 1
-USE 0 WORLD 720 -0.09999847412109375  15 40.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 112 -8212543069632268908 1
-USE 5 SLOT 720 0.0 Waterskin:1@1 15 40.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 112 -8212543069632268908 1
-USE 6 TARGETING 720 149.39999389648438  15 41.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 117 -3527141046713807766 1
-USE 0 WORLD 720 -0.09999847412109375  15 41.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 117 -3527141046713807766 1
-USE 5 SLOT 720 0.0 Waterskin:1@1 15 41.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 117 -3527141046713807766 1
-USE 0 TARGETING 720 -0.09999847412109375  15 41.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 117 -3527141046713807766 1
-MOVE_W 0 WORLD 719 3.1300010681152344  15 42.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 118 -9181954448445900458 1
-USE 0 WORLD 719 -0.11999893188476562  15 42.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 118 -9181954448445900458 1
-USE 5 SLOT 719 0.0 Waterskin:1@1 15 42.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 118 -9181954448445900458 1
-USE 0 TARGETING 719 -0.11999893188476562  15 42.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 118 -9181954448445900458 1
-MOVE_W 0 WORLD 718 2.8600006103515625  15 43.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 119 -7645365103472504228 1
-USE 0 WORLD 718 -0.1399993896484375  15 43.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 119 -7645365103472504228 1
-USE 5 SLOT 718 0.0 Waterskin:1@1 15 43.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 119 -7645365103472504228 1
-USE 0 TARGETING 718 -0.1399993896484375  15 43.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 119 -7645365103472504228 1
-MOVE_W 0 WORLD 717 4.690000057220459  15 44.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 121 -5626619283930760513 1
-USE 0 WORLD 717 -0.15999984741210938  15 44.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 121 -5626619283930760513 1
-USE 5 SLOT 717 0.0 Waterskin:1@1 15 44.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 121 -5626619283930760513 1
-USE 0 TARGETING 717 -0.15999984741210938  15 44.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 121 -5626619283930760513 1
-INTERACT 0 WORLD 716 2.919999599456787  15 45.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 123 -1173782625926392038 1
-USE 0 WORLD 716 -0.18000030517578125  15 45.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 123 -1173782625926392038 1
-USE 5 SLOT 716 0.0 Waterskin:1@1 15 45.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 123 -1173782625926392038 1
-USE 0 TARGETING 716 -0.18000030517578125  15 45.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 123 -1173782625926392038 1
-MOVE_NW 0 WORLD 678 0.8199996948242188  15 46.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 125 -493528483471738190 1
-USE 0 WORLD 678 -0.18000030517578125  15 46.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 125 -493528483471738190 1
-USE 5 SLOT 678 0.0 Waterskin:1@1 15 46.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 125 -493528483471738190 1
-USE 0 TARGETING 678 -0.18000030517578125  15 46.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 125 -493528483471738190 1
-INTERACT 0 WORLD 716 -0.6800003051757812  15 47.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 127 4857197543007688090 1
-USE 0 WORLD 716 -0.18000030517578125  15 47.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 127 4857197543007688090 1
-USE 5 SLOT 716 0.0 Waterskin:1@1 15 47.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 127 4857197543007688090 1
-USE 0 TARGETING 716 -0.18000030517578125  15 47.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 127 4857197543007688090 1
-MOVE_NW 0 WORLD 678 -0.6800003051757812  15 48.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 129 4506152394910394090 1
-USE 0 WORLD 678 -0.18000030517578125  15 48.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 129 4506152394910394090 1
-USE 5 SLOT 678 0.0 Waterskin:1@1 15 48.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 129 4506152394910394090 1
-USE 0 TARGETING 678 -0.18000030517578125  15 48.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 129 4506152394910394090 1
-INTERACT 0 WORLD 716 -0.18000030517578125  16 49.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 130 7391764126837292918 1
-MOVE_NW 0 WORLD 678 -0.6800003051757812  16 50.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 131 -2246431038446389182 1
-INTERACT 0 WORLD 716 -0.6800003051757812  16 51.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 132 -6606402933847953678 1
-MOVE_NW 0 WORLD 678 -0.6800003051757812  16 52.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 135 -5205654269919380500 1
-INTERACT 0 WORLD 678 -0.6800003051757812  16 53.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 147 -2510349600018289713 1
-INTERACT 0 WORLD 678 149.32000732421875  16 54.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 158 5622292288012941214 1
-INTERACT 0 WORLD 716 -1.6800003051757812  16 56.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 159 8057574616506142026 1
-MOVE_NW 0 WORLD 678 -0.6800003051757812  16 57.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 160 3466117343663413916 1
-MOVE_W 0 WORLD 677 1.119999647140503  16 58.0 Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 161 7880784312796859910 1
-INTERACT 0 WORLD 676 1.619999647140503  17 60.0 FishingSpear:1,Food:1,PotionOfInvisibility:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 162 -1499038048987731164 1
-INTERACT 0 WORLD 675 300.32000732421875  17 62.0 FishingSpear:1,Food:1,PotionOfInvisibility:1,ScrollOfUpgrade:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 163 -1132482982409805781 1
-MOVE_NW 0 WORLD 637 -1.1599998474121094  17 63.0 FishingSpear:1,Food:1,PotionOfInvisibility:1,ScrollOfUpgrade:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 164 -8568400818622307052 1
-MOVE_NW 0 WORLD 599 0.96000075340271  17 64.0 FishingSpear:1,Food:1,PotionOfInvisibility:1,ScrollOfUpgrade:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 165 -1600546799135794240 1
-MOVE_NW 0 WORLD 561 -0.8199989199638367  17 65.0 FishingSpear:1,Food:1,PotionOfInvisibility:1,ScrollOfUpgrade:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 169 3793362198106677136 1
-INTERACT 0 WORLD 561 -80.6199951171875  15 66.0 FishingSpear:1,Food:1,PotionOfInvisibility:1,ScrollOfUpgrade:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 192 648895660464866255 1
-USE 0 WORLD 561 -0.11999893188476562  15 66.0 FishingSpear:1,Food:1,PotionOfInvisibility:1,ScrollOfUpgrade:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 192 648895660464866255 1
-USE 0 SLOT 561 0.0 Waterskin:1@2 15 66.0 FishingSpear:1,Food:1,PotionOfInvisibility:1,ScrollOfUpgrade:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 192 648895660464866255 1
-USE 6 TARGETING 561 -200.8199920654297  10 67.2 FishingSpear:1,Food:1,PotionOfInvisibility:1,ScrollOfUpgrade:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 230 3227629967262816935 1
-USE 0 WORLD 561 -0.11999893188476562  10 67.2 FishingSpear:1,Food:1,PotionOfInvisibility:1,ScrollOfUpgrade:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 230 3227629967262816935 1
-USE 0 SLOT 561 0.0 Waterskin:1@2 10 67.2 FishingSpear:1,Food:1,PotionOfInvisibility:1,ScrollOfUpgrade:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 230 3227629967262816935 1
-USE 7 TARGETING 561 -280.82000732421875  3 68.399994 FishingSpear:1,Food:1,PotionOfInvisibility:1,ScrollOfUpgrade:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 255 1040276745021961427 1
-USE 0 WORLD 561 -0.11999893188476562  3 68.399994 FishingSpear:1,Food:1,PotionOfInvisibility:1,ScrollOfUpgrade:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 255 1040276745021961427 1
-USE 0 SLOT 561 0.0 Waterskin:1@2 3 68.399994 FishingSpear:1,Food:1,PotionOfInvisibility:1,ScrollOfUpgrade:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 255 1040276745021961427 1
-USE 7 TARGETING 561 -2565.0  0 0.0 Food:1,PotionOfInvisibility:1,ScrollOfUpgrade:1,Seed:1,VelvetPouch(Seed):1,Waterskin:1 -1 0 1
+INTERACT 0 WORLD 319 0.11999893188476562  20 20.0 Food:1,VelvetPouch():1,Waterskin:1 27 -3901502562987539091 1
+INTERACT 0 WORLD 319 0.11999893188476562  20 20.0 Food:1,VelvetPouch():1,Waterskin:1 27 -3901502562987539091 1
+MOVE_SW 0 WORLD 355 3.4999985694885254  20 21.0 Food:1,VelvetPouch():1,Waterskin:1 29 -8808505242328746415 1
+MOVE_SW 0 WORLD 391 3.079998016357422  20 22.0 Food:1,VelvetPouch():1,Waterskin:1 31 5874846368464132350 1
+MOVE_SW 0 WORLD 427 3.05999755859375  20 23.0 Food:1,VelvetPouch():1,Waterskin:1 33 -8216126777423619512 1
+MOVE_S 0 WORLD 464 3.0400009155273438  20 24.0 Food:1,VelvetPouch():1,Waterskin:1 35 -1354287378143449338 1
+INTERACT 0 WORLD 502 3.020000457763672  20 25.0 Food:1,VelvetPouch():1,Waterskin:1 37 -781044128667664402 1
+INTERACT 0 WORLD 538 3.0  20 26.0 Food:1,VelvetPouch():1,Waterskin:1 38 -8840691281833812451 1
+INTERACT 0 WORLD 502 -202.47999572753906  15 27.0 Food:1,VelvetPouch():1,Waterskin:1 57 -5425288864828555753 1
+MOVE_S 0 WORLD 539 -37.0  14 28.0 Food:1,VelvetPouch():1,Waterskin:1 62 -9107798056849097838 1
+MOVE_SW 0 WORLD 575 -37.02000045776367  13 29.0 Food:1,VelvetPouch():1,Waterskin:1 65 -8240489706379862460 1
+MOVE_SW 0 WORLD 575 -0.020000457763671875  13 29.0 Food:1,VelvetPouch():1,Waterskin:1 65 -8240489706379862460 1
+MOVE_SW 0 WORLD 575 -0.020000457763671875  13 29.0 Food:1,VelvetPouch():1,Waterskin:1 65 -8240489706379862460 1
+INTERACT 0 WORLD 538 -42.5  12 30.0 Food:1,VelvetPouch():1,Waterskin:1 70 -3155485723837152206 1
+INTERACT 0 WORLD 538 -79.0  10 31.0 Food:1,VelvetPouch():1,Waterskin:1 96 -1743149127541625130 1
+INTERACT 0 WORLD 538 -80.5  8 32.0 Food:1,VelvetPouch():1,Waterskin:1 121 -2187878678138225305 1
+INTERACT 0 WORLD 538 -0.5  8 33.0 Food:1,VelvetPouch():1,Waterskin:1 135 3878230523456177700 1
+USE 0 WORLD 538 0.0  8 33.0 Food:1,VelvetPouch():1,Waterskin:1 135 3878230523456177700 1
+USE 5 SLOT 538 0.0 Waterskin:1@1 8 33.0 Food:1,VelvetPouch():1,Waterskin:1 135 3878230523456177700 1
