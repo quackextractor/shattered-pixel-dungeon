@@ -36,6 +36,10 @@ public class HeadlessServices {
 
 	private HeadlessServices() {}
 
+	public static MemorySaves memory(){
+		return files.memory();
+	}
+
 	public static void install( File saveDirectory ){
 		loadNatives();
 
@@ -142,6 +146,10 @@ public class HeadlessServices {
 		}
 
 		private final MemorySaves memory;
+
+		public MemorySaves memory(){
+			return memory;
+		}
 
 		@Override public FileHandle getFileHandle(String path, FileType type) {
 			switch (type) {

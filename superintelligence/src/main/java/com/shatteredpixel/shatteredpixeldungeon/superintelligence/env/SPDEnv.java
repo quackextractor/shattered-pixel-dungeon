@@ -332,6 +332,7 @@ if (mode == EnvMode.WORLD){
 	}
 	private static boolean wonTheGame(){
 		return com.shatteredpixel.shatteredpixeldungeon.Statistics.ascended
+				|| com.shatteredpixel.shatteredpixeldungeon.Statistics.amuletObtained
 				|| Dungeon.hero.belongings.getItem( com.shatteredpixel.shatteredpixeldungeon.items.Amulet.class ) != null;
 	}
 	private void settleHeroOnLanding(){
@@ -418,6 +419,10 @@ public float[] actionMask(){ return actionMask; }
 		System.arraycopy( slots, 0, slotLogits, 0, Math.min( slots.length, slotLogits.length ) );
 		System.arraycopy( targets, 0, targetLogits, 0, Math.min( targets.length, targetLogits.length ) );
 	}
+	public ObservationEncoder.Snapshot snapshotEncoder(){ return encoder.snapshot(); }
+
+	public void restoreEncoder( ObservationEncoder.Snapshot snapshot ){ encoder.restore( snapshot ); }
+
 	public float[] grid(){ return encoder.grid(); }
 	public byte[] gridPacked(){ return encoder.packed(); }
 	public int[] gridTouched(){ return encoder.touched(); }
@@ -432,13 +437,19 @@ public float[] actionMask(){ return actionMask; }
 	public Curriculum curriculum(){ return curriculum; }
 	public ActionMapper mapper(){ return mapper; }
 	public EnvConfig config(){ return config; }
+	public RewardModel rewardModel(){ return reward; }
 	public String seedText(){ return seedText; }
 	public int turnsTotal(){ return turnsTotal; }
 	public int turnsForfeited(){ return forfeited; }
 	public int depth(){ return Dungeon.depth; }
 	public int deepestDepth(){ return com.shatteredpixel.shatteredpixeldungeon.Statistics.deepestFloor; }
 	public int heroPosition(){ return Dungeon.hero.pos; }
+	public void refresh(){
+		refreshMasks();
+	}
+
 	private void refreshMasks(){
+		mapper.refreshSlots();
 		Travel.invalidate();
 		mapper.actionMask( mode, actionMask );
 		mapper.slotMask( mode, slotMask );

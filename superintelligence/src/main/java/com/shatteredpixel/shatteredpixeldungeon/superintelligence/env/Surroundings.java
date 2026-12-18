@@ -201,6 +201,7 @@ final class Surroundings {
 
 		Char ch = Actor.findChar( cell );
 		if (ch instanceof Mob) return Dungeon.hero.canAttack( (Mob)ch ) && !Dungeon.hero.isCharmedBy( ch );
+		if (Travel.trapBlocks( Dungeon.level, cell )) return false;
 		int terrain = Dungeon.level.map[ cell ];
 		for (int t : LOCKED_DOOR_TERRAINS) if (terrain == t) return true;
 		if (Dungeon.hero.rooted) return false;

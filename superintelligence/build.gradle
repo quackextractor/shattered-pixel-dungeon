@@ -267,6 +267,43 @@ cliTask('replaycheck', 'Fails if the replay catalog misgroups, misranks or misre
   cliTask('renderdrawcheck', 'Fails if code only a rendered game runs draws from the gameplay RNG.')
   cliTask('checkpointcheck', 'Fails if a policy does not survive a trip through disk, or if a bad checkpoint is accepted.')
   cliTask('weightsdiff', 'Reports how far a checkpoint is from a freshly initialised policy.')
+tasks.register('teacherdiag', JavaExec) {
+    group = 'diagnostics'
+    description = 'Runs the scripted teacher and prints per-episode death diagnostics.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.shatteredpixel.shatteredpixeldungeon.superintelligence.diag.TeacherDiag'
+    jvmArgs trainerJvmArgs
+    if (project.hasProperty('diagArgs')) args project.property('diagArgs').toString().split(' ')
+}
+tasks.register('episodetrace', JavaExec) {
+    group = 'diagnostics'
+    description = 'Traces one teacher episode step by step.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.shatteredpixel.shatteredpixeldungeon.superintelligence.diag.EpisodeTrace'
+    jvmArgs trainerJvmArgs
+    if (project.hasProperty('traceArgs')) args project.property('traceArgs').toString().split(' ')
+}
+tasks.register('godrun', JavaExec) {
+  group = 'diagnostics'
+  description = 'Runs the teacher with an invulnerable hero to inspect late-game navigation.'
+  classpath = sourceSets.main.runtimeClasspath
+  mainClass = 'com.shatteredpixel.shatteredpixeldungeon.superintelligence.diag.GodRunDiag'
+  jvmArgs trainerJvmArgs
+  if (project.hasProperty('diagArgs')) args project.property('diagArgs').toString().split(' ')
+}
+tasks.register('searchbench', JavaExec) {
+    group = 'diagnostics'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.shatteredpixel.shatteredpixeldungeon.superintelligence.diag.SearchBench'
+    jvmArgs trainerJvmArgs
+}
+tasks.register('snapshotcheck', JavaExec) {
+    group = 'diagnostics'
+    description = 'Checks that a live engine snapshot restores bit-exact and branches deterministically.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.shatteredpixel.shatteredpixeldungeon.superintelligence.diag.SnapshotCheck'
+    jvmArgs trainerJvmArgs
+}
 tasks.register('gates') {
     dependsOn 'gradcheck', 'gaecheck', 'stallcausecheck', 'collectcheck', 'checkpointcheck', 'statecheck', 'parallelcheck', 'gpucheck', 'sparsecheck', 'asynccheck', 'qoscheck', 'inprocesscheck', 'aimcheck', 'tacticscheck', 'rewardcheck', 'transitioncheck', 'travelcheck', 'teachercheck', 'fallcheck', 'dialogcheck',
 		'replaycheck', 'rolloutcheck', 'modecheck', 'restartcheck', 'resetcheck', 'graphcheck', 'actioncheck', 'slotcheck', 'verifycheck',

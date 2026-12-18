@@ -148,7 +148,8 @@ final class DepthScenarios {
 	private static Scenario bossFight( String id, Class< ? extends Mob > type, int depth, boolean behindLockedDoor ){
 		return new Scenario( id, "find and fight the " + type.getSimpleName() + " on floor " + depth, HeroClass.WARRIOR,
 				( world, kit ) -> {
-					kit.sturdy();
+					kit.sturdy().level( depth ).strength( Math.max( 10, depth ));
+					if (depth >= 15) kit.hero().belongings.weapon.level( depth );
 					if (behindLockedDoor && lockedDoor() >= 0) com.shatteredpixel.shatteredpixeldungeon.journal.Notes.add( new IronKey( Dungeon.depth ));
 				},
 				d -> {

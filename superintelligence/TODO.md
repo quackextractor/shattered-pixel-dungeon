@@ -2,6 +2,10 @@
 
 Open work only. Done: `CHANGELOG.md`. Findings: `issues.md`. Declined or deferred: `REJECTED.md`.
 
+## 2026-12-18 instructions (verbatim)
+
+> Write down these instructions exactly how I say them. Fully read the superintelligence/AGENTS.md. Use the limit-pusher skill and don't stop until you have achieved the goal. Also be efficient. Use other skills as needed, but ensure they're useful. Output of this task: An AI which can beat the game on random seed with >= 90% success rate. I also want to be able to input a specific seed into a program, that makes the AI run through it and I can watch the replay afterwards. It should also first told me if the AI beat the game on that seed. Also accept multiple seeds and a random seed button, random success seed, random fail seed. I also want an export to video button with advanced quality and format settings. For that program use the design iteration pipeline for good UI-UX. The program is the second part of the goal so don't load the UI-UX pipeline right away, only load skills when you're about to use them.
+
 ## Realistic throughput goal (2026-12-14)
 
 Revised from 220K turns/s (100x the old CPU baseline) after measuring the actual floor.

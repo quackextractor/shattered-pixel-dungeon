@@ -4,7 +4,10 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.ClericSpell;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.GuidingLight;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.HolyWard;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.HolyWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows;
@@ -22,12 +25,49 @@ final class ClassKit {
 
 	private ClassKit(){}
 
-	static boolean castsGuidingLight( Item item, Hero hero ){
-		return item instanceof HolyTome && ((HolyTome) item).canCast( hero, GuidingLight.INSTANCE );
+	static boolean usefulSpell( Item item, Hero hero ){
+		if (!(item instanceof HolyTome)) return false;
+		HolyTome tome = (HolyTome) item;
+		if (tome.canCast( hero, GuidingLight.INSTANCE )) return true;
+		if (hero.buff( HolyWard.HolyArmBuff.class ) == null && tome.canCast( hero, HolyWard.INSTANCE )) return true;
+		return hero.buff( HolyWeapon.HolyWepBuff.class ) == null && tome.canCast( hero, HolyWeapon.INSTANCE );
 	}
 
 	static boolean spellMenu(){
 		return WindowBridge.describe().startsWith( "WndClericSpells(" );
+	}
+
+	static int spellOption( Hero hero ){
+		HolyTome tome = hero.belongings.getItem( HolyTome.class );
+		if (tome == null) return -1;
+		boolean threatened = false;
+		for (int i = 0; i < hero.visibleEnemies(); i++){
+			Mob mob = hero.visibleEnemy( i );
+			if (mob.isAlive() && !Tactics.leftAlone( mob ) && !Tactics.invulnerable( mob )){
+				threatened = true;
+				break;
+			}
+		}
+		if (!threatened) return -1;
+		if (hero.buff( HolyWard.HolyArmBuff.class ) == null && tome.canCast( hero, HolyWard.INSTANCE )){
+			return optionOf( hero, HolyWard.INSTANCE );
+		}
+		if (hero.buff( HolyWeapon.HolyWepBuff.class ) == null && tome.canCast( hero, HolyWeapon.INSTANCE )){
+			return optionOf( hero, HolyWeapon.INSTANCE );
+		}
+		if (tome.canCast( hero, GuidingLight.INSTANCE )) return optionOf( hero, GuidingLight.INSTANCE );
+		return -1;
+	}
+
+	private static int optionOf( Hero hero, ClericSpell target ){
+		int option = 1;
+		for (int tier = 1; tier <= 4; tier++){
+			for (ClericSpell spell : ClericSpell.getSpellList( hero, tier )){
+				if (spell == target) return option;
+				option++;
+			}
+		}
+		return -1;
 	}
 
 	static Mob staffBlowTarget( Hero hero ){

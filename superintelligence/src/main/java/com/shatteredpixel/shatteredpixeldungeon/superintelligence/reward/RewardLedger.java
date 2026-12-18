@@ -72,6 +72,58 @@ public class RewardLedger {
 
 	private final int[] notes = new int[ RewardTerm.count() ];
 
+	static final class State {
+		double[] runTotals;
+		int[] notes;
+		double total, pending, shapingScale;
+		RewardProfile profile;
+		java.util.ArrayList<FloorTotals> floors;
+		int currentIndex;
+	}
+
+	State snapshot(){
+		State state = new State();
+		state.runTotals = runTotals.clone();
+		state.notes = notes.clone();
+		state.total = total;
+		state.pending = pending;
+		state.shapingScale = shapingScale;
+		state.profile = profile;
+		state.floors = new java.util.ArrayList<>();
+		for (FloorTotals floor : floors){
+			FloorTotals copy = new FloorTotals( floor.depth, floor.branch );
+			System.arraycopy( floor.totals, 0, copy.totals, 0, floor.totals.length );
+			copy.cleared = floor.cleared;
+			copy.turns = floor.turns;
+			copy.goldGained = floor.goldGained;
+			copy.kills = floor.kills;
+			state.floors.add( copy );
+		}
+		state.currentIndex = floors.indexOf( current );
+		return state;
+	}
+
+	void restore( State state ){
+		System.arraycopy( state.runTotals, 0, runTotals, 0, runTotals.length );
+		System.arraycopy( state.notes, 0, notes, 0, notes.length );
+		total = state.total;
+		pending = state.pending;
+		shapingScale = state.shapingScale;
+		profile = state.profile;
+		floors.clear();
+		for (FloorTotals floor : state.floors){
+			FloorTotals copy = new FloorTotals( floor.depth, floor.branch );
+			System.arraycopy( floor.totals, 0, copy.totals, 0, floor.totals.length );
+			copy.cleared = floor.cleared;
+			copy.turns = floor.turns;
+			copy.goldGained = floor.goldGained;
+			copy.kills = floor.kills;
+			floors.add( copy );
+		}
+		current = state.currentIndex >= 0 && state.currentIndex < floors.size()
+				? floors.get( state.currentIndex ) : null;
+	}
+
 	public int notes( RewardTerm term ){
 		return term == null ? 0 : notes[ term.ordinal() ];
 	}

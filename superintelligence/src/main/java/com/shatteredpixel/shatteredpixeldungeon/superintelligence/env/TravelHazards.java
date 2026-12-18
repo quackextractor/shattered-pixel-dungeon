@@ -68,7 +68,7 @@ final class TravelHazards {
 	private static void floodPiranhaWater( Level level, boolean[] out ){
 		if (floodQueue.length < out.length) floodQueue = new int[ out.length ];
 		for (Mob mob : level.mobs){
-			if (!(mob instanceof Piranha) || !level.heroFOV[ mob.pos ] || out[ mob.pos ]) continue;
+			if (!(mob instanceof Piranha) || !mob.isAlive() || out[ mob.pos ]) continue;
 			int head = 0, tail = 0;
 			floodQueue[ tail++ ] = mob.pos;
 			out[ mob.pos ] = true;

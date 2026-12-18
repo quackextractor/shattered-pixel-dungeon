@@ -65,6 +65,14 @@ public abstract class StandardBridgeRoom extends StandardRoom {
 	protected Rect spaceRect;
 	protected Rect bridgeRect;
 
+	public Rect snapshotSpaceRect() {
+		return spaceRect;
+	}
+
+	public void restoreSpaceRect( Rect rect ) {
+		spaceRect = rect;
+	}
+
 	@Override
 	public void paint(Level level) {
 		Painter.fill( level, this, Terrain.WALL );

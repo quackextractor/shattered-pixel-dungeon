@@ -145,8 +145,25 @@ public class HeadlessGame extends Game {
 	}
 
 
+	public boolean switchFlag(){
+		return switchRequested;
+	}
+
+
+	public boolean resetFlag(){
+		return requestedReset;
+	}
+
+
 	public Class<? extends Scene> requestedSceneClass(){
 		return requestedSceneClass;
+	}
+
+
+	public void restoreSwitchState( boolean switchFlag, boolean resetFlag, Class<? extends Scene> sceneClass ){
+		switchRequested = switchFlag;
+		requestedReset = resetFlag;
+		requestedSceneClass = sceneClass;
 	}
 
 

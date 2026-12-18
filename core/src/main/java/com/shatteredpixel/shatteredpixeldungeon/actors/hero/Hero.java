@@ -1826,6 +1826,11 @@ public class Hero extends Char {
 	public ArrayList<Mob> getVisibleEnemies(){
 		return new ArrayList<>(visibleEnemies);
 	}
+
+	public void restoreEnemyTracking( ArrayList<Mob> visible, ArrayList<Mob> mindVision ){
+		visibleEnemies = visible;
+		mindVisionEnemies = mindVision;
+	}
 	
 	private boolean walkingToVisibleTrapInFog = false;
 	

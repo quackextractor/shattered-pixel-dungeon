@@ -1,15 +1,27 @@
 package com.shatteredpixel.shatteredpixeldungeon.superintelligence.policy;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Burning;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Piranha;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Pylon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogDzewa;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogFist;
+import com.shatteredpixel.shatteredpixeldungeon.items.Amulet;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.Waterskin;
+import com.shatteredpixel.shatteredpixeldungeon.items.bags.Bag;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Blandfruit;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
@@ -17,6 +29,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfStrength;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfIdentify;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfRemoveCurse;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfUpgrade;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.SpiritBow;
@@ -27,8 +40,10 @@ import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Action;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.ActionMapper;
+import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.EnvMode;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.SPDEnv;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Travel;
+import com.shatteredpixel.shatteredpixeldungeon.levels.LastLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.watabou.utils.PathFinder;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.rl.Policy;
@@ -51,8 +66,10 @@ public final class DescentBot {
 
 	private final java.util.Map< Integer, Integer > hpWhenShot = new java.util.HashMap<>();
 	private final java.util.Map< Integer, Integer > shotsWithoutDamage = new java.util.HashMap<>();
+	private Mob throwTarget;
 	private boolean labelling;
 	private final int[] labelSecondary = new int[ 1 ];
+	private boolean dropping;
 
 	public void reset(){
 		hpWhenShot.clear();
@@ -63,6 +80,7 @@ public final class DescentBot {
 		searched.clear();
 		tried.clear();
 		shopping.reset();
+		dropping = false;
 	}
 
 	public boolean fresh(){
@@ -84,6 +102,14 @@ public final class DescentBot {
 		return macro == Action.TACTIC ? tacticStep : huntStep;
 	}
 
+	private int pendingSlot = -1;
+	private Item activeItem;
+
+	private Action useAt( int slot ){
+		pendingSlot = slot;
+		return Action.USE;
+	}
+
 	public Action act( SPDEnv env, int[] secondary ){
 		tacticStep = null;
 		huntStep = null;
@@ -93,25 +119,57 @@ public final class DescentBot {
 		switch (env.mode()){
 			case SLOT:
 			case INVENTORY:
+				if (env.mode() == EnvMode.SLOT && dropping){
+					dropping = false;
+					pendingSlot = -1;
+					int drop = dropSlot( env );
+					if (drop < 0) return Action.CANCEL;
+					secondary[ 0 ] = drop;
+					return Action.DROP;
+				}
+				if (env.mode() == EnvMode.SLOT && pendingSlot >= 0){
+					int wanted = pendingSlot;
+					pendingSlot = -1;
+					float[] sm = env.slotMask();
+					if (wanted < sm.length && sm[ wanted ] > 0.5f && wanted < env.mapper().slots().size()){
+						Item item = env.mapper().slot( wanted );
+						if (item != null){
+							activeItem = item;
+							if (GameScene.answerableSelector() == null && !equipment( item )) tried.add( item );
+							secondary[ 0 ] = wanted;
+							return Action.USE;
+						}
+					}
+				}
+				pendingSlot = -1;
 				int pick = GameScene.answerableSelector() != null ? target( env ) : useSlot( env );
 				if (pick < 0) return Action.CANCEL;
-				if (GameScene.answerableSelector() == null) tried.add( env.mapper().slot( pick ) );
+				Item used = env.mapper().slot( pick );
+				activeItem = used;
+				if (GameScene.answerableSelector() == null && !equipment( used )) tried.add( used );
 				secondary[ 0 ] = pick;
 				return Action.USE;
 			case TALENT:
 				secondary[ 0 ] = TalentChoice.pick( env );
 				return Action.MENU_SELECT;
 			case MENU:
-				if (ClassKit.spellMenu()) secondary[ 0 ] = ClassKit.GUIDING_LIGHT_OPTION;
+				if (ClassKit.spellMenu()){
+					int option = ClassKit.spellOption( Dungeon.hero );
+					if (option < 0) return Action.CANCEL;
+					secondary[ 0 ] = option;
+				}
 				return legal( mask, Action.MENU_SELECT ) ? Action.MENU_SELECT : Action.CANCEL;
 			case TARGETING:
-				int seat = aimSeat( env, aimed() );
+				int seat = aimSeat( env, throwTarget != null ? throwTarget : aimed() );
+				throwTarget = null;
 				if (seat < 0) return Action.CANCEL;
 				if (!labelling) executed( env, Action.USE, seat );
 				secondary[ 0 ] = seat;
 				return Action.USE;
 			case WORLD:
-				return world( env, mask );
+				Action worldAction = world( env, mask );
+				if (worldAction == Action.USE) secondary[ 0 ] = pendingSlot;
+				return worldAction;
 			default:
 				return Action.CANCEL;
 		}
@@ -145,67 +203,138 @@ public final class DescentBot {
 
 	private Action world( SPDEnv env, float[] mask ){
 		Hero hero = Dungeon.hero;
+		pendingSlot = -1;
+		if (needsAmuletRoom() && legal( mask, Action.DROP )){
+			dropping = true;
+			return Action.DROP;
+		}
 		boolean hurt = lastHp >= 0 && hero.HP < lastHp;
 		lastHp = hero.HP;
-		if (dying() && hero.visibleEnemies() > 0 && healSlot( env ) >= 0 && legal( mask, Action.USE )) return Action.USE;
+		int heal = needsHeal() ? healSlot( env ) : -1;
+		if (heal >= 0 && legal( mask, Action.USE )) return useAt( heal );
 		if (hero.buff( Burning.class ) != null && !Dungeon.level.water[ hero.pos ]){
 			tacticStep = Tactics.toWater( mask );
 			if (tacticStep != null) return tacticStep;
 		}
-		if (bossHunting() && Tactics.bossWeaponSlot( env ) >= 0 && legal( mask, Action.USE )) return Action.USE;
-		Action tactic = tactics.act( mask, rangedSlot( env ) >= 0 && legal( mask, Action.USE ) );
+		if (bossHunting()){
+			int weapon = Tactics.bossWeaponSlot( env );
+			if (weapon >= 0 && legal( mask, Action.USE )) return useAt( weapon );
+		}
+		Action rush = bossRush( mask );
+		if (rush != null) return rush;
+		boolean noEnemies = noThreats( hero );
+		if (noEnemies && legal( mask, Action.USE )){
+			int improve = improveSlot( env );
+			if (improve >= 0) return useAt( improve );
+		}
+		if (legal( mask, Action.USE )){
+			int defense = CombatItems.defensiveSlot( env );
+			if (defense >= 0) return useAt( defense );
+		}
+		int ranged = rangedSlot( env );
+		Action tactic = tactics.act( mask, ranged >= 0 && legal( mask, Action.USE ) );
 		tacticStep = tactic;
 		if (tactic != null) return tactic;
-		if (ClassKit.staffBlowTarget( hero ) != null && rangedSlot( env ) >= 0 && legal( mask, Action.USE )) return Action.USE;
+		if (ClassKit.staffBlowTarget( hero ) != null && ranged >= 0 && legal( mask, Action.USE )) return useAt( ranged );
 		tacticStep = attack( mask );
 		if (tacticStep == null && foeBeside() && legal( mask, Action.WAIT )) tacticStep = Action.WAIT;
 		if (tacticStep != null) return tacticStep;
 		Action escape = escape( mask );
 		tacticStep = escape;
 		if (escape != null) return escape;
-		if (rangedSlot( env ) >= 0 && legal( mask, Action.USE )) return Action.USE;
+		if (legal( mask, Action.USE )){
+			CombatItems.Throw thrown = CombatItems.throwSlot( env );
+			if (thrown != null){
+				throwTarget = thrown.target;
+				return useAt( thrown.slot );
+			}
+		}
+		if (ranged >= 0 && legal( mask, Action.USE )) return useAt( ranged );
 		tacticStep = Tactics.charge( mask );
 		if (tacticStep != null) return tacticStep;
-		if (approaching() && ClassKit.cloakReady( hero ) && legal( mask, Action.USE )) return Action.USE;
+		if (approaching() && ClassKit.cloakReady( hero ) && legal( mask, Action.USE )){
+			int cloak = slotOf( env, CloakOfShadows.class );
+			if (cloak >= 0) return useAt( cloak );
+		}
 		if (approaching() && waited < 2 && legal( mask, Action.WAIT )){
 			waited++;
 			return Action.WAIT;
 		}
 		waited = 0;
 		Hunger hunger = hero.buff( Hunger.class );
-		if (hunger != null && hunger.hunger() >= Hunger.HUNGRY && foodSlot( env ) >= 0 && legal( mask, Action.USE )){
-			return Action.USE;
+		if (hunger != null && hunger.hunger() >= Hunger.HUNGRY && legal( mask, Action.USE )){
+			int food = foodSlot( env );
+			if (food >= 0) return useAt( food );
 		}
-		boolean noEnemies = hero.visibleEnemies() == 0;
-		if (noEnemies && improveSlot( env ) >= 0 && legal( mask, Action.USE )) return Action.USE;
 		if (noEnemies && legal( mask, Action.TALENT ) && !env.mapper().talentChoices().isEmpty()){
 			tacticStep = Action.TALENT;
 			return tacticStep;
 		}
-		boolean famished = hunger != null && hunger.hunger() >= Hunger.HUNGRY;
-		boolean calm = !hurt && !famished && noEnemies && legal( mask, Action.REST );
+		Action lure = lureFist( mask );
+		if (lure != null) return lure;
+		Mob boss = bossTarget();
+		if (boss != null && ((hero.fieldOfView != null && hero.fieldOfView[ boss.pos ]) || Travel.known( Dungeon.level, boss.pos ))){
+			Action approach = Tactics.approach( mask, boss );
+			if (approach != null) return approach;
+		}
+		Hunger heroHunger = hero.buff( Hunger.class );
+		boolean hungry = heroHunger != null && heroHunger.hunger() >= Hunger.HUNGRY;
+		boolean calm = !hurt && !hungry && noEnemies && legal( mask, Action.REST );
 		boolean fed = foodSlot( env ) >= 0;
 		tacticStep = shopping.step( mask );
 		if (tacticStep == null) tacticStep = Tactics.unlock( mask );
 		if (tacticStep != null) return tacticStep;
-		Action calmly = calmStep( mask, calm, fed );
+		Action calmly = calmStep( mask, calm, fed, noEnemies );
 		huntStep = calmly != null ? calmly : hunt( mask );
 		return huntStep;
 	}
 
-	private static Action calmStep( float[] mask, boolean calm, boolean fed ){
+	private static Action calmStep( float[] mask, boolean calm, boolean fed, boolean noEnemies ){
 		Hero hero = Dungeon.hero;
-		if (calm && Dungeon.bossLevel() && hero.HP < hero.HT) return Action.REST;
+		if (calm && (Dungeon.bossLevel() || Dungeon.bossLevel( Dungeon.depth + 1 )) && hero.HP < hero.HT) return Action.REST;
 		if (calm && hero.HP * 10 < hero.HT * (fed ? 9 : 6)) return Action.REST;
-		if (legal( mask, Action.TRAVEL_ITEM )) return Action.TRAVEL_ITEM;
-		if (legal( mask, Action.TRAVEL_EXPLORE )) return Action.TRAVEL_EXPLORE;
-		if (calm && hero.HP * 4 < hero.HT * (Dungeon.bossLevel( Dungeon.depth + 1 ) ? 4 : 3)) return Action.REST;
-		return legal( mask, Action.TRAVEL_STAIRS ) ? Action.TRAVEL_STAIRS : null;
+		if (noEnemies && legal( mask, Action.TRAVEL_ITEM )) return Action.TRAVEL_ITEM;
+		if (noEnemies && legal( mask, Action.TRAVEL_EXPLORE )) return Action.TRAVEL_EXPLORE;
+		return noEnemies && legal( mask, Action.TRAVEL_STAIRS ) ? Action.TRAVEL_STAIRS : null;
+	}
+
+	private static Mob prey( Level level, int hero ){
+		boolean[] walk = Travel.passThroughView( level );
+		PathFinder.buildDistanceMap( hero, walk );
+		Mob best = null;
+		int bestDist = Integer.MAX_VALUE;
+		for (Mob mob : level.mobs){
+			if (!mob.isAlive() || Tactics.leftAlone( mob ) || Tactics.invulnerable( mob )) continue;
+			if (mob instanceof Pylon) continue;
+			if (mob instanceof DM300 && ((DM300) mob).isSupercharged()) continue;
+			if (mob.hasProperty( Char.Property.BOSS )) continue;
+			if (mob.state == mob.PASSIVE) continue;
+			int dist = PathFinder.distance[ mob.pos ];
+			if (dist == Integer.MAX_VALUE) continue;
+			if (best == null || dist < bestDist || (dist == bestDist && mob.pos < best.pos)){
+				best = mob;
+				bestDist = dist;
+			}
+		}
+		return best;
 	}
 
 	private Action hunt( float[] mask ){
 		Level level = Dungeon.level;
 		int hero = Dungeon.hero.pos;
+		Action lure = lureFist( mask );
+		if (lure != null) return lure;
+		Mob boss = bossTarget();
+		if (boss != null){
+			Action approach = Tactics.approach( mask, boss );
+			if (approach != null) return approach;
+		}
+		Mob prey = prey( level, hero );
+		if (prey != null){
+			int step = PathFinder.getStep( hero, prey.pos, Travel.passThroughView( level ) );
+			Action move = step < 0 ? null : toward( mask, hero, step );
+			if (move != null) return move;
+		}
 		java.util.BitSet done = searched.computeIfAbsent( Dungeon.depth * 64 + Dungeon.branch, k -> new java.util.BitSet() );
 		int target = searchSpot( level, hero, done, true );
 		if (target < 0) target = searchSpot( level, hero, done, false );
@@ -216,6 +345,99 @@ public final class DescentBot {
 		Action move = toward( mask, hero, PathFinder.getStep( hero, target, Travel.passThroughView( level ) ) );
 		if (move != null) return move;
 		return legal( mask, Action.SEARCH ) ? Action.SEARCH : Action.WAIT;
+	}
+
+	private static final int FIST_LURE_DISTANCE = 6;
+
+	private static Action bossRush( float[] mask ){
+		Hero hero = Dungeon.hero;
+		if (hero.rooted) return null;
+		Mob boss = null;
+		for (Mob mob : Dungeon.level.mobs){
+			if (mob instanceof YogDzewa && mob.isAlive() && !Tactics.invulnerable( mob )){
+				boss = mob;
+				break;
+			}
+		}
+		if (boss == null) return null;
+		Level level = Dungeon.level;
+		Action hit = toward( mask, hero.pos, boss.pos );
+		if (hit != null) return hit;
+		int step = PathFinder.getStep( hero.pos, boss.pos, Travel.passThrough( level ) );
+		if (step >= 0){
+			Action move = toward( mask, hero.pos, step );
+			if (move != null) return move;
+		}
+		int width = level.width();
+		int bestDist = level.distance( hero.pos, boss.pos );
+		Action best = null;
+		for (Action a : Action.values()){
+			if (!a.directional() || !legal( mask, a )) continue;
+			int n = hero.pos + a.dx + a.dy * width;
+			if (n < 0 || n >= level.length()) continue;
+			int dist = level.distance( n, boss.pos );
+			if (dist < bestDist){
+				bestDist = dist;
+				best = a;
+			}
+		}
+		return best;
+	}
+
+	private static Action lureFist( float[] mask ){
+		Hero hero = Dungeon.hero;
+		Level level = Dungeon.level;
+		Mob fist = null, yog = null;
+		for (Mob mob : level.mobs){
+			if (!mob.isAlive()) continue;
+			if (mob instanceof YogDzewa) yog = mob;
+			else if (mob instanceof YogFist && Tactics.invulnerable( mob )
+					&& (fist == null || level.distance( hero.pos, mob.pos ) < level.distance( hero.pos, fist.pos ))) fist = mob;
+		}
+		if (fist == null || yog == null) return null;
+		int heroPos = hero.pos;
+		if (hero.rooted) return legal( mask, Action.SEARCH ) ? Action.SEARCH : (legal( mask, Action.WAIT ) ? Action.WAIT : null);
+		if (level.distance( heroPos, fist.pos ) > 5 && level.distance( heroPos, yog.pos ) > 5) return null;
+		int yogPos = level.exit() + 3 * level.width();
+		int heroDist = level.distance( heroPos, yogPos );
+		if (heroDist >= FIST_LURE_DISTANCE){
+			return legal( mask, Action.SEARCH ) ? Action.SEARCH : (legal( mask, Action.WAIT ) ? Action.WAIT : null);
+		}
+		boolean[] walk = Travel.passThrough( level );
+		for (Mob mob : level.mobs) walk[ mob.pos ] = false;
+		int best = heroPos;
+		int bestDist = heroDist;
+		for (int d : PathFinder.NEIGHBOURS8){
+			int n = heroPos + d;
+			if (n < 0 || n >= level.length() || !walk[ n ]) continue;
+			int dist = level.distance( n, yogPos );
+			if (dist > bestDist && dist <= FIST_LURE_DISTANCE){
+				bestDist = dist;
+				best = n;
+			}
+		}
+		if (best != heroPos){
+			Action move = toward( mask, heroPos, best );
+			if (move != null) return move;
+		}
+		return legal( mask, Action.SEARCH ) ? Action.SEARCH : (legal( mask, Action.WAIT ) ? Action.WAIT : null);
+	}
+
+	private static Mob bossTarget(){
+		Mob boss = null, invulnerable = null;
+		Hero hero = Dungeon.hero;
+		for (Mob mob : Dungeon.level.mobs){
+			if (!mob.isAlive() || Tactics.leftAlone( mob )) continue;
+			if (Tactics.invulnerable( mob )){
+				if (mob instanceof YogFist){
+					if (invulnerable == null || Dungeon.level.distance( hero.pos, mob.pos ) < Dungeon.level.distance( hero.pos, invulnerable.pos )) invulnerable = mob;
+				} else if (mob instanceof YogDzewa && invulnerable == null) invulnerable = mob;
+				continue;
+			}
+			if (mob instanceof YogFist) return mob;
+			if (mob instanceof YogDzewa) boss = mob;
+		}
+		return boss != null ? boss : invulnerable;
 	}
 
 	private static int searchSpot( Level level, int hero, java.util.BitSet done, boolean nearUnknown ){
@@ -246,20 +468,35 @@ public final class DescentBot {
 
 	private static Action escape( float[] mask ){
 		Level level = Dungeon.level;
-		int hero = Dungeon.hero.pos;
+		Hero hero = Dungeon.hero;
+		int pos = hero.pos;
+		java.util.List<Piranha> jaws = new java.util.ArrayList<>();
+		for (Mob mob : level.mobs){
+			if (mob instanceof Piranha && mob.isAlive() && level.distance( mob.pos, pos ) <= 3) jaws.add( (Piranha) mob );
+		}
 		boolean[] safe = Travel.passThroughView( level );
-		boolean near = Travel.harmful( level, hero );
-		for (int d : PathFinder.NEIGHBOURS8) near |= hero + d >= 0 && hero + d < level.length() && Travel.harmful( level, hero + d );
+		boolean near = Travel.harmful( level, pos );
+		for (int d : PathFinder.NEIGHBOURS8) near |= pos + d >= 0 && pos + d < level.length() && Travel.harmful( level, pos + d );
+		if (!jaws.isEmpty()) near = true;
 		if (!near) return null;
 		boolean[] open = new boolean[ level.length() ];
 		for (int c = 0; c < open.length; c++) open[ c ] = level.passable[ c ] && Travel.known( level, c );
-		PathFinder.buildDistanceMap( hero, open );
+		for (Mob mob : level.mobs) if (mob.pos >= 0 && mob.pos < open.length && mob.pos != pos) open[ mob.pos ] = false;
+		PathFinder.buildDistanceMap( pos, open );
 		int best = -1;
 		for (int c = 0; c < open.length; c++){
-			if (c == hero || !safe[ c ] || PathFinder.distance[ c ] == Integer.MAX_VALUE) continue;
+			if (c == pos || PathFinder.distance[ c ] == Integer.MAX_VALUE) continue;
+			if (jaws.isEmpty()){
+				if (!safe[ c ]) continue;
+			} else {
+				if (level.water[ c ]) continue;
+				boolean besideJaw = false;
+				for (Piranha jaw : jaws) if (level.distance( jaw.pos, c ) <= 1) besideJaw = true;
+				if (besideJaw) continue;
+			}
 			if (best < 0 || PathFinder.distance[ c ] < PathFinder.distance[ best ]) best = c;
 		}
-		return best < 0 ? null : toward( mask, hero, PathFinder.getStep( hero, best, open ) );
+		return best < 0 ? null : toward( mask, pos, PathFinder.getStep( pos, best, open ) );
 	}
 
 	static Action toward( float[] mask, int hero, int step ){
@@ -299,7 +536,8 @@ public final class DescentBot {
 		int count = hero.visibleEnemies();
 		for (int i = 0; i < count; i++){
 			Mob mob = hero.visibleEnemy( i );
-			if (mob.isAlive() && Dungeon.level.adjacent( mob.pos, hero.pos ) && !Tactics.leftAlone( mob )) return true;
+			if (mob.isAlive() && Dungeon.level.adjacent( mob.pos, hero.pos ) && !Tactics.leftAlone( mob )
+					&& !Tactics.invulnerable( mob ) && !(mob instanceof DM300 && ((DM300) mob).isSupercharged())) return true;
 		}
 		return false;
 	}
@@ -315,30 +553,55 @@ public final class DescentBot {
 	}
 
 	private static boolean dying(){
-		return Dungeon.hero.HP * (bossHunting() ? 2 : 3) < Dungeon.hero.HT;
+		return Dungeon.hero.HP * (bossHunting() ? 2 : 3) <= Dungeon.hero.HT;
+	}
+
+	private static boolean needsHeal(){
+		Hero hero = Dungeon.hero;
+		int count = hero.visibleEnemies();
+		boolean threatened = false;
+		for (int i = 0; i < count; i++){
+			Mob mob = hero.visibleEnemy( i );
+			if (mob.isAlive() && mob.state == mob.HUNTING && !Tactics.leftAlone( mob ) && !Tactics.invulnerable( mob)){
+				threatened = true;
+				break;
+			}
+		}
+		if (!threatened) return false;
+		return dying() || (hero.HP * 5 <= hero.HT * 2 && foeBeside());
 	}
 
 	private static int healSlot( SPDEnv env ){
 		float[] mask = env.slotMask();
 		java.util.ArrayList<Item> slots = env.mapper().slots();
 		int n = Math.min( mask.length, slots.size() );
-		int fallback = -1;
+		int fallback = -1, unknown = -1;
 		for (int i = 0; i < n; i++){
 			Item item = slots.get( i );
 			if (mask[ i ] < 0.5f || item == null) continue;
 			if (item instanceof PotionOfHealing && ((Potion) item).isKnown()) return i;
 			if (item instanceof Waterskin && !((Waterskin) item).isEmpty()) fallback = i;
-			else if (fallback < 0 && unknownPotion( item ) && foeBeside()) fallback = i;
+			if (unknownPotion( item ) && unknown < 0) unknown = i;
 		}
-		return fallback;
+		if (!dying()) return -1;
+		return fallback >= 0 ? fallback : (foeBeside() ? unknown : -1);
 	}
 
 	private int useSlot( SPDEnv env ){
-		int pick = dying() ? healSlot( env ) : -1;
+		int pick = needsHeal() ? healSlot( env ) : -1;
 		if (pick < 0 && bossHunting()) pick = Tactics.bossWeaponSlot( env );
+		if (pick < 0 && noThreats( Dungeon.hero )) pick = improveSlot( env );
 		if (pick < 0) pick = rangedSlot( env );
 		if (pick < 0 && approaching() && ClassKit.cloakReady( Dungeon.hero )) pick = slotOf( env, CloakOfShadows.class );
 		if (pick < 0) pick = improveSlot( env );
+		if (pick < 0) pick = CombatItems.defensiveSlot( env );
+		if (pick < 0){
+			CombatItems.Throw thrown = CombatItems.throwSlot( env );
+			if (thrown != null){
+				throwTarget = thrown.target;
+				pick = thrown.slot;
+			}
+		}
 		if (pick < 0) pick = foodSlot( env );
 		return pick;
 	}
@@ -384,7 +647,7 @@ public final class DescentBot {
 				continue;
 			}
 			if (far == null) continue;
-			if (item instanceof SpiritBow || item instanceof MissileWeapon || ClassKit.castsGuidingLight( item, Dungeon.hero )
+			if (item instanceof SpiritBow || item instanceof MissileWeapon || ClassKit.usefulSpell( item, Dungeon.hero )
 					|| ClassKit.lunges( item, Dungeon.hero, shootable() )) return i;
 			if (item instanceof Wand && ((Wand) item).curCharges > 0) return i;
 		}
@@ -399,6 +662,8 @@ public final class DescentBot {
 			Mob mob = hero.visibleEnemy( i );
 			int range = Dungeon.level.distance( hero.pos, mob.pos );
 			if (!mob.isAlive() || range < 2 || futile( mob ) || Travel.peaceful( mob )) continue;
+			if (mob.state == mob.SLEEPING || mob.state == mob.WANDERING) continue;
+			if (mob instanceof DM300 && ((DM300) mob).isSupercharged()) continue;
 			if (Tactics.guardian( mob ) != null) continue;
 			if (new Ballistica( hero.pos, mob.pos, Ballistica.PROJECTILE ).collisionPos != mob.pos) continue;
 			if (best == null || range < Dungeon.level.distance( hero.pos, best.pos )) best = mob;
@@ -410,6 +675,8 @@ public final class DescentBot {
 		float[] mask = env.slotMask();
 		Hero hero = Dungeon.hero;
 		java.util.ArrayList<Item> slots = env.mapper().slots();
+		int utility = CombatItems.improveSlot( env );
+		if (utility >= 0) return utility;
 		int n = Math.min( mask.length, slots.size() );
 		for (int i = 0; i < n; i++){
 			Item item = slots.get( i );
@@ -417,27 +684,95 @@ public final class DescentBot {
 			if (item instanceof ScrollOfIdentify && ((Scroll) item).isKnown() && holdsUnknownPotion()) return i;
 			if (tried.contains( item )) continue;
 			if (item instanceof PotionOfStrength && item.isIdentified()) return i;
+			if (item instanceof ScrollOfRemoveCurse && hasCursedEquipped( hero )) return i;
 			if (item instanceof ScrollOfUpgrade || (item instanceof Scroll && !((Scroll) item).isKnown())) return i;
 			if (item instanceof Armor && betterArmor( (Armor) item, hero )) return i;
 			if (item instanceof MeleeWeapon && betterWeapon( (MeleeWeapon) item, hero )) return i;
+			if (item instanceof Ring && betterRing( (Ring) item, hero )) return i;
+			if (item instanceof Artifact && betterArtifact( (Artifact) item, hero )) return i;
 			if (unknownPotion( item ) && hero.HP >= hero.HT && Dungeon.level.water[ hero.pos ]) return i;
 		}
 		return -1;
 	}
 
+	static boolean equipment( Item item ){
+		return item instanceof Armor || item instanceof MeleeWeapon || item instanceof Ring || item instanceof Artifact;
+	}
+
+	static double weaponScore( MeleeWeapon weapon, Hero hero ){
+		if (weapon instanceof MagesStaff) return -1;
+		double average = (weapon.min() + weapon.max()) / 2.0;
+		double delay = Math.max( 0.1, weapon.delayFactor( hero ) );
+		int diff = weapon.STRReq() - hero.STR();
+		double accuracy = diff > 0 ? 1.0 / Math.pow( 1.5, diff ) : 1.0;
+		return average / delay * accuracy;
+	}
+
+	private static boolean hasCursedEquipped( Hero hero ){
+		Item[] worn = { hero.belongings.armor(), hero.belongings.weapon(), hero.belongings.ring(),
+				hero.belongings.artifact(), hero.belongings.misc() };
+		for (Item item : worn) if (item != null && item.cursedKnown && item.cursed) return true;
+		return false;
+	}
+
 	static boolean betterWeapon( MeleeWeapon weapon, Hero hero ){
-		Object held = hero.belongings.weapon();
 		if (weapon.cursedKnown && weapon.cursed) return false;
-		if (weapon.STRReq() > hero.STR() || weapon instanceof MagesStaff) return false;
-		if (held instanceof MagesStaff) return bossHunting() && weapon.tier > ((MeleeWeapon) held).tier;
-		return held == null || (held instanceof MeleeWeapon && weapon.tier > ((MeleeWeapon) held).tier);
+		Object held = hero.belongings.weapon();
+		if (held instanceof Item && ((Item) held).cursedKnown && ((Item) held).cursed) return false;
+		if (hero.heroClass == HeroClass.MAGE && held instanceof MagesStaff && !bossHunting()) return false;
+		if (weapon instanceof MagesStaff) return false;
+		double candidate = weaponScore( weapon, hero );
+		if (candidate <= 0) return false;
+		if (held instanceof MeleeWeapon && !(held instanceof MagesStaff)){
+			return candidate > weaponScore( (MeleeWeapon) held, hero ) * 1.02;
+		}
+		return true;
+	}
+
+	static double armorScore( Armor armor, Hero hero ){
+		double dr = (armor.DRMin() + armor.DRMax()) / 2.0;
+		int diff = armor.STRReq() - hero.STR();
+		if (diff > 0) dr = Math.max( 0, dr - 2.0 * diff );
+		double speed = diff > 0 ? 1.0 / Math.pow( 1.2, diff ) : 1.0;
+		return dr * speed + armor.tier * 0.01;
 	}
 
 	static boolean betterArmor( Armor armor, Hero hero ){
 		Armor worn = hero.belongings.armor();
 		if (armor.cursedKnown && armor.cursed) return false;
-		if (armor.STRReq() > hero.STR()) return false;
-		return worn == null || armor.tier > worn.tier;
+		if (worn != null && worn.cursedKnown && worn.cursed) return false;
+		double candidate = armorScore( armor, hero );
+		if (candidate <= 0) return false;
+		return worn == null || candidate > armorScore( worn, hero ) * 1.02;
+	}
+
+	static boolean betterRing( Ring ring, Hero hero ){
+		if (ring.cursedKnown && ring.cursed) return false;
+		if (ring.isEquipped( hero )) return false;
+		Ring worn = hero.belongings.ring();
+		Item misc = hero.belongings.misc();
+		if (worn != null && worn.cursedKnown && worn.cursed) return false;
+		boolean room = worn == null || misc == null || (misc instanceof Artifact && hero.belongings.artifact() == null);
+		if (!room) return false;
+		if (worn == null) return true;
+		if (misc instanceof Ring) return false;
+		double candidate = ring.level() + (ring.isIdentified() ? 1.5 : 0.5);
+		double existing = worn.level() + (worn.isIdentified() ? 1.5 : 0.5);
+		return candidate > existing || misc == null;
+	}
+
+	static boolean betterArtifact( Artifact artifact, Hero hero ){
+		if (artifact.cursedKnown && artifact.cursed) return false;
+		if (artifact.isEquipped( hero )) return false;
+		Artifact worn = hero.belongings.artifact();
+		Item misc = hero.belongings.misc();
+		if (worn != null && worn.cursedKnown && worn.cursed) return false;
+		if (hero.heroClass == HeroClass.ROGUE && worn instanceof CloakOfShadows) return false;
+		boolean room = worn == null || misc == null || (misc instanceof Ring && hero.belongings.ring() == null);
+		if (!room) return false;
+		if (worn == null) return true;
+		if (misc instanceof Artifact) return false;
+		return true;
 	}
 
 	private static boolean oneUpgradeShort( Item item, Hero hero, boolean armour ){
@@ -452,11 +787,23 @@ public final class DescentBot {
 				&& ((MeleeWeapon) item).tier > ((MeleeWeapon) held).tier && ((MeleeWeapon) item).STRReq( item.level() + 1 ) <= hero.STR();
 	}
 
-	private static int target( SPDEnv env ){
+	private int target( SPDEnv env ){
 		float[] mask = env.slotMask();
 		Hero hero = Dungeon.hero;
 		java.util.ArrayList<Item> slots = env.mapper().slots();
 		int n = Math.min( mask.length, slots.size() );
+		if (activeItem instanceof ScrollOfRemoveCurse){
+			Item worn = hero.belongings.armor();
+			int cursed = slotOfItem( env, worn );
+			if (cursed >= 0 && worn.cursedKnown && worn.cursed) return cursed;
+			worn = hero.belongings.weapon();
+			cursed = slotOfItem( env, worn );
+			if (cursed >= 0 && worn.cursedKnown && worn.cursed) return cursed;
+			for (int i = 0; i < n; i++){
+				Item item = slots.get( i );
+				if (mask[ i ] > 0.5f && item != null && item.cursedKnown && item.cursed) return i;
+			}
+		}
 		int first = -1;
 		for (int i = 0; i < n; i++) if (mask[ i ] > 0.5f && unknownPotion( slots.get( i ))) return i;
 		for (boolean armour : new boolean[]{ true, false }){
@@ -464,7 +811,11 @@ public final class DescentBot {
 				if (mask[ i ] > 0.5f && oneUpgradeShort( slots.get( i ), hero, armour )) return i;
 			}
 		}
-		for (Item want : new Item[]{ hero.belongings.armor(), hero.belongings.weapon() }){
+		Item weapon = hero.belongings.weapon();
+		Item armor = hero.belongings.armor();
+		boolean armorFirst = armor instanceof Armor && weapon instanceof MeleeWeapon
+				&& ((Armor) armor).tier > ((MeleeWeapon) weapon).tier;
+		for (Item want : new Item[]{ armorFirst ? armor : weapon, armorFirst ? weapon : armor }){
 			for (int i = 0; i < n; i++){
 				if (mask[ i ] < 0.5f) continue;
 				if (first < 0) first = i;
@@ -472,6 +823,15 @@ public final class DescentBot {
 			}
 		}
 		return first;
+	}
+
+	private static int slotOfItem( SPDEnv env, Item wanted ){
+		if (wanted == null) return -1;
+		float[] mask = env.slotMask();
+		java.util.ArrayList<Item> slots = env.mapper().slots();
+		int n = Math.min( mask.length, slots.size() );
+		for (int i = 0; i < n; i++) if (mask[ i ] > 0.5f && slots.get( i ) == wanted) return i;
+		return -1;
 	}
 
 	private static int slotOf( SPDEnv env, Class< ? extends Item > type ){
@@ -491,6 +851,41 @@ public final class DescentBot {
 			if (mask[ i ] > 0.5f && item instanceof Food && !(item instanceof Blandfruit && ((Blandfruit) item).potionAttrib == null)) return i;
 		}
 		return -1;
+	}
+
+	private static boolean noThreats( Hero hero ){
+		int count = hero.visibleEnemies();
+		for (int i = 0; i < count; i++){
+			Mob mob = hero.visibleEnemy( i );
+			if (mob.isAlive() && mob.state == mob.HUNTING && !Tactics.leftAlone( mob ) && !Tactics.invulnerable( mob )) return false;
+		}
+		return true;
+	}
+
+	private static boolean needsAmuletRoom(){
+		Hero hero = Dungeon.hero;
+		if (Statistics.amuletObtained || hero.belongings.getItem( Amulet.class ) != null) return false;
+		Level level = Dungeon.level;
+		if (!(level instanceof LastLevel)) return false;
+		if (hero.belongings.backpack.items.size() < hero.belongings.backpack.capacity()) return false;
+		for (Heap heap : level.heaps.valueList()){
+			if (heap.peek() instanceof Amulet) return true;
+		}
+		return false;
+	}
+
+	private static int dropSlot( SPDEnv env ){
+		float[] mask = env.slotMask();
+		java.util.ArrayList<Item> slots = env.mapper().slots();
+		int n = Math.min( mask.length, slots.size() );
+		int fallback = -1;
+		for (int i = 0; i < n; i++){
+			Item item = slots.get( i );
+			if (mask[ i ] < 0.5f || item == null) continue;
+			if (item instanceof MeleeWeapon || item instanceof Armor) return i;
+			if (fallback < 0 && !(item instanceof Bag) && !(item instanceof Waterskin) && !(item instanceof Amulet)) fallback = i;
+		}
+		return fallback;
 	}
 
 	private static boolean legal( float[] mask, Action action ){

@@ -131,6 +131,57 @@ public class ObservationEncoder {
 
 	private boolean gridDirty = true;
 
+	public static final class Snapshot {
+		float[] grid, inventory, heroFeatures;
+		long[] rowBits;
+		byte[] packed;
+		int[] touched, exploredByFloor;
+		boolean dirty;
+		int touchedCount, inventorySlots, lastExplored, lastFloor, seenTransitionCell;
+	}
+
+	public Snapshot snapshot(){
+		Snapshot s = new Snapshot();
+		s.grid = grid.clone();
+		s.inventory = inventory.clone();
+		s.heroFeatures = heroFeatures.clone();
+		s.rowBits = rowBits.clone();
+		s.packed = packed.clone();
+		s.touched = touched.clone();
+		s.exploredByFloor = exploredByFloor.clone();
+		s.dirty = gridDirty;
+		s.touchedCount = touchedCount;
+		s.inventorySlots = inventorySlots;
+		s.lastExplored = lastExplored;
+		s.lastFloor = lastFloor;
+		s.seenTransitionCell = seenTransitionCell;
+		return s;
+	}
+
+	public void restore( Snapshot s ){
+		System.arraycopy( s.grid, 0, grid, 0, grid.length );
+		System.arraycopy( s.inventory, 0, inventory, 0, inventory.length );
+		System.arraycopy( s.heroFeatures, 0, heroFeatures, 0, heroFeatures.length );
+		System.arraycopy( s.rowBits, 0, rowBits, 0, rowBits.length );
+		System.arraycopy( s.packed, 0, packed, 0, packed.length );
+		System.arraycopy( s.touched, 0, touched, 0, touched.length );
+		System.arraycopy( s.exploredByFloor, 0, exploredByFloor, 0, exploredByFloor.length );
+		gridDirty = s.dirty;
+		touchedCount = s.touchedCount;
+		inventorySlots = s.inventorySlots;
+		lastExplored = s.lastExplored;
+		lastFloor = s.lastFloor;
+		seenTransitionCell = s.seenTransitionCell;
+		for (int i = 0; i < charCount; i++) cellChars[ charCells[ i ] ] = null;
+		for (int i = 0; i < heapCellCount; i++) heapByCell[ heapCells[ i ] ] = null;
+		for (int i = 0; i < trapCellCount; i++) trapByCell[ trapCells[ i ] ] = null;
+		lookupLevel = null;
+		lookupTransitions = null;
+		charCount = 0;
+		heapCellCount = 0;
+		trapCellCount = 0;
+	}
+
 	private void ensureGrid(){
 		if (!gridDirty) return;
 		gridDirty = false;

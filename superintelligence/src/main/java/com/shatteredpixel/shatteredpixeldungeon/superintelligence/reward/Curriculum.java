@@ -47,6 +47,11 @@ public class Curriculum {
 		shapingScale = 1f;
 	}
 
+	void restoreState( int deepestSeen, float shapingScale ){
+		this.deepestSeen = deepestSeen;
+		this.shapingScale = shapingScale;
+	}
+
 	public float fadeStartDepth(){ return fadeStartDepth; }
 
 	public float fadeEndDepth(){ return fadeEndDepth; }

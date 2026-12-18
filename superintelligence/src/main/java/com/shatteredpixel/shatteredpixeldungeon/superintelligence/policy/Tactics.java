@@ -4,6 +4,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM100;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Eye;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GnollTrickster;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Goo;
@@ -11,11 +12,14 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Tengu;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Necromancer;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Piranha;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Pylon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Scorpio;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Shaman;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Spinner;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Swarm;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Warlock;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogDzewa;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogFist;
 import com.shatteredpixel.shatteredpixeldungeon.items.keys.IronKey;
 import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
@@ -142,11 +146,13 @@ public final class Tactics {
 
 	static Action strike( float[] mask ){
 		Hero hero = Dungeon.hero;
-		Mob guardian = null, foe = null, skeleton = null, seek = null;
+		Mob guardian = null, foe = null, skeleton = null, seek = null, pylon = null;
 		int visible = hero.visibleEnemies();
 		for (int i = 0; i < visible; i++){
 			Mob mob = hero.visibleEnemy( i );
-			if (!mob.isAlive() || leftAlone( mob )) continue;
+			if (!mob.isAlive() || leftAlone( mob ) || invulnerable( mob )) continue;
+			if (mob instanceof DM300 && ((DM300) mob).isSupercharged()) continue;
+			if (mob instanceof Pylon && pylon == null) pylon = mob;
 			Mob ward = guardian( mob );
 			if (ward != null){
 				if (Dungeon.level.adjacent( ward.pos, hero.pos )){
@@ -157,10 +163,18 @@ public final class Tactics {
 			}
 			if (Dungeon.level.adjacent( mob.pos, hero.pos ) && (foe == null || weaker( mob, foe ))) foe = mob;
 		}
+		if (pylon == null && superchargedBoss()){
+			for (Mob mob : Dungeon.level.mobs){
+				if (!(mob instanceof Pylon) || !mob.isAlive() || mob.state != mob.HUNTING) continue;
+				if (pylon == null || Dungeon.level.distance( hero.pos, mob.pos ) < Dungeon.level.distance( hero.pos, pylon.pos )) pylon = mob;
+			}
+		}
 		Action hit = direction( mask, guardian );
 		if (hit == null) hit = direction( mask, foe );
 		if (hit == null && guardian == null && foe == null && seek != null) hit = approach( mask, seek );
-		return hit != null ? hit : direction( mask, skeleton );
+		if (hit == null) hit = direction( mask, skeleton );
+		if (hit == null && guardian == null && foe == null && skeleton == null && seek == null && pylon != null) hit = approach( mask, pylon );
+		return hit;
 	}
 
 	static int bossWeaponSlot( com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.SPDEnv env ){
@@ -175,11 +189,16 @@ public final class Tactics {
 	}
 
 	static boolean leftAlone( Mob mob ){
-		return mob instanceof Piranha || Travel.peaceful( mob );
+		if (mob instanceof Piranha) return true;
+		return Travel.peaceful( mob );
+	}
+
+	static boolean invulnerable( Mob mob ){
+		return (mob instanceof YogFist || mob instanceof YogDzewa) && mob.isInvulnerable( Dungeon.hero.getClass() );
 	}
 
 	private static boolean dodgeable( Mob mob, Hero hero ){
-		if (mob.speed() > hero.speed() || mob.flying || mob instanceof Goo) return false;
+		if (mob.speed() > hero.speed() || mob.flying || mob instanceof Goo || mob instanceof YogFist) return false;
 		return !(mob instanceof Shaman || mob instanceof GnollTrickster || mob instanceof DM100 || mob instanceof Eye
 				|| mob instanceof Warlock || mob instanceof Scorpio || mob instanceof Spinner || mob instanceof Necromancer
 				|| mob instanceof Piranha);
@@ -225,7 +244,11 @@ public final class Tactics {
 		int count = hero.visibleEnemies();
 		for (int i = 0; i < count; i++){
 			Mob mob = hero.visibleEnemy( i );
-			if (mob.isAlive() && mob.state == mob.HUNTING) found.add( mob );
+			if (!mob.isAlive() || mob.state != mob.HUNTING) continue;
+			if (mob instanceof Pylon) continue;
+			if (mob instanceof DM300 && ((DM300) mob).isSupercharged()) continue;
+			if (invulnerable( mob )) continue;
+			found.add( mob );
 		}
 		return found;
 	}
@@ -239,7 +262,15 @@ public final class Tactics {
 
 	static Action approach( float[] mask, Mob target ){
 		Level level = Dungeon.level;
-		boolean[] walk = walkable( level );
+		Action step = approach( mask, level, walkable( level ), target );
+		if (step != null) return step;
+		boolean[] open = new boolean[ level.length() ];
+		for (int c = 0; c < open.length; c++) open[ c ] = level.passable[ c ] && !level.avoid[ c ];
+		for (Mob mob : level.mobs) open[ mob.pos ] = false;
+		return approach( mask, level, open, target );
+	}
+
+	private static Action approach( float[] mask, Level level, boolean[] walk, Mob target ){
 		int best = -1;
 		for (int d : PathFinder.NEIGHBOURS8){
 			int cell = target.pos + d;
@@ -249,6 +280,13 @@ public final class Tactics {
 		if (best < 0 || best == Dungeon.hero.pos) return null;
 		int step = PathFinder.getStep( Dungeon.hero.pos, best, walk );
 		return step < 0 ? null : DescentBot.toward( mask, Dungeon.hero.pos, step );
+	}
+
+	private static boolean superchargedBoss(){
+		for (Mob mob : Dungeon.level.mobs){
+			if (mob instanceof DM300 && mob.isAlive() && ((DM300) mob).isSupercharged()) return true;
+		}
+		return false;
 	}
 
 	private static Action stepTo( float[] mask, int cell ){
@@ -267,12 +305,6 @@ public final class Tactics {
 			if (best < 0 || PathFinder.distance[ c ] < PathFinder.distance[ best ]) best = c;
 		}
 		return best;
-	}
-
-	private static boolean surrounding( List< Mob > hunters ){
-		if (hunters.size() >= 2) return true;
-		for (Mob mob : hunters) if (mob instanceof Swarm) return true;
-		return false;
 	}
 
 	private Action dance( float[] mask, Hero hero, Level level, Mob mob ){
@@ -415,11 +447,24 @@ public final class Tactics {
 			if (door < 0) return null;
 			return dance( mask, hero, level, null );
 		}
-		if (surrounding( hunters )){
-			endDance();
-			if (isHall( level, hero.pos )) return null;
+		int adjacentHunters = 0;
+		boolean swarm = false;
+		for (Mob hunter : hunters){
+			if (level.adjacent( hunter.pos, hero.pos )) adjacentHunters++;
+			if (hunter instanceof Swarm) swarm = true;
+		}
+		if (swarm && adjacentHunters < 2 && !isHall( level, hero.pos )){
 			int hall = nearestHall( level, hero.pos );
-			return hall < 0 ? null : stepTo( mask, hall );
+			Action step = hall < 0 ? null : stepTo( mask, hall );
+			if (step != null) return step;
+		}
+		if (adjacentHunters >= 2){
+			endDance();
+			return null;
+		}
+		if (adjacentHunters == 1){
+			endDance();
+			return null;
 		}
 		Mob mob = hunters.get( 0 );
 		if (canShoot || !dodgeable( mob, hero )){

@@ -26,6 +26,36 @@ public final class MemorySaves {
 		this.base = base;
 	}
 
+	public static final class Snapshot {
+		private final Map<String, byte[]> files;
+		private final Map<String, Long> modified;
+		private final long clock;
+
+		private Snapshot( Map<String, byte[]> files, Map<String, Long> modified, long clock ){
+			this.files = files;
+			this.modified = modified;
+			this.clock = clock;
+		}
+	}
+
+	public synchronized Snapshot snapshot(){
+		Map<String, byte[]> copy = new HashMap<>();
+		for (Map.Entry<String, byte[]> e : files.entrySet()){
+			copy.put( e.getKey(), e.getValue().clone() );
+		}
+		return new Snapshot( copy, new HashMap<>( modified ), clock );
+	}
+
+	public synchronized void restore( Snapshot snapshot ){
+		files.clear();
+		for (Map.Entry<String, byte[]> e : snapshot.files.entrySet()){
+			files.put( e.getKey(), e.getValue().clone() );
+		}
+		modified.clear();
+		modified.putAll( snapshot.modified );
+		clock = snapshot.clock;
+	}
+
 	public FileHandle handle( String path ){
 		String key = path.replace( '\\', '/' );
 		while (key.startsWith( "/" )) key = key.substring( 1 );

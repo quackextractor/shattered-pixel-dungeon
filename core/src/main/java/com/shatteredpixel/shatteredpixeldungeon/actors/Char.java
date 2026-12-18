@@ -169,6 +169,30 @@ public abstract class Char extends Actor {
 	public int pos = 0;
 	
 	public CharSprite sprite;
+
+	public int[] snapshotPath(){
+		if (path == null) return null;
+		int[] cells = new int[path.size()];
+		for (int i = 0; i < cells.length; i++) cells[i] = path.get(i);
+		return cells;
+	}
+
+	public void restorePath( int[] cells ){
+		if (cells == null){
+			path = null;
+			return;
+		}
+		path = new PathFinder.Path();
+		for (int cell : cells) path.add(cell);
+	}
+
+	public boolean[] snapshotFov(){
+		return fieldOfView == null ? null : fieldOfView.clone();
+	}
+
+	public void restoreFov( boolean[] cells ){
+		fieldOfView = cells == null ? null : cells.clone();
+	}
 	
 	public int HT;
 	public int HP;

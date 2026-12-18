@@ -22,10 +22,12 @@ import com.shatteredpixel.shatteredpixeldungeon.items.Dewdrop;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.keys.CrystalKey;
 import com.shatteredpixel.shatteredpixeldungeon.items.keys.GoldenKey;
+import com.shatteredpixel.shatteredpixeldungeon.items.keys.WornKey;
 import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
+import com.shatteredpixel.shatteredpixeldungeon.levels.traps.Trap;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.reward.StairPotential;
 import com.watabou.utils.PathFinder;
 
@@ -101,6 +103,7 @@ public final class Travel {
 		int step = PathFinder.getStep( Dungeon.hero.pos, target, walk );
 		if (restore) walk[ target ] = oldTarget;
 		if (step < 0 || !Dungeon.level.adjacent( Dungeon.hero.pos, step )) return -1;
+		if (trapBlocks( Dungeon.level, step )) return -1;
 		Char there = rules >= 3 ? Actor.findChar( step ) : null;
 		return there instanceof NPC || (there instanceof Mob && peaceful( (Mob) there )) ? -1 : step;
 	}
@@ -172,7 +175,9 @@ public final class Travel {
 	private static int stairs(){
 		Level level = Dungeon.level;
 		int exit = StairPotential.exitCell( level );
-		return exit >= 0 && known( level, exit ) && !(rules >= 3 && level.locked) ? exit : -1;
+		if (exit < 0 || !known( level, exit ) || (rules >= 3 && level.locked)) return -1;
+		if (level.map[ exit ] == Terrain.LOCKED_EXIT && Notes.keyCount( new WornKey( Dungeon.depth )) == 0) return -1;
+		return exit;
 	}
 
 	private static boolean keyed( Heap heap ){
@@ -202,7 +207,7 @@ public final class Travel {
 		int best = -1;
 		boolean[] hazards = TravelHazards.cells( level );
 		for (Heap heap : level.heaps.valueList()){
-			if (!level.visited[ heap.pos ] || !collectable( heap ) || left.get( heap.pos )) continue;
+			if (!known( level, heap.pos ) || !collectable( heap ) || left.get( heap.pos )) continue;
 			if (heap.pos == hero) return hero;
 			if (hazards[ heap.pos ]) continue;
 			if (!built){
@@ -334,5 +339,11 @@ public final class Travel {
 
 	public static boolean known( Level level, int cell ){
 		return level.visited[ cell ] || level.mapped[ cell ];
+	}
+
+	public static boolean trapBlocks( Level level, int cell ){
+		if (level.visited[ cell ] || level.mapped[ cell ]) return false;
+		Trap trap = level.traps.get( cell );
+		return trap != null && trap.visible && trap.active;
 	}
 }

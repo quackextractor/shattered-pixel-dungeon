@@ -41,6 +41,135 @@ public class RewardModel {
 	private int deepestPaid = 0;
 	private boolean lastStepAdvancedClock = true;
 	private final java.util.Map<Integer, java.util.BitSet> stoodOn = new java.util.HashMap<>();
+
+	public static final class State {
+		RewardLedger.State ledger;
+		int prevExp, prevHp, prevMaxHp, prevLevel, prevGold, prevStrength, prevDepth, prevBranch;
+		float prevItemValue, prevHunger, prevEngineTime;
+		int prevIdentified, prevCursedEquipped, prevCarried, prevCursedCarried;
+		int prevEquippedOverStrength, prevDebuffCount, prevKills, prevCrafted, prevSneaks;
+		int prevTalentsSpent, prevMeals, summaryCarried, summaryIdentified, summaryCursed;
+		int deepestPaid, prevHeroPos;
+		boolean snapshotValid, lastStepAdvancedClock, prevLevelIsCurrent;
+		int[] prevLoot, prevHeapLoot, lootNow, heapNow;
+		String[] bossClasses;
+		int[] bossPositions, bossValues;
+		java.util.Map<Integer, java.util.BitSet> stoodOn;
+		int curriculumDeepest;
+		float curriculumScale;
+	}
+
+	public State snapshotState(){
+		State s = new State();
+		s.ledger = ledger.snapshot();
+		s.prevExp = prevExp;
+		s.prevHp = prevHp;
+		s.prevMaxHp = prevMaxHp;
+		s.prevLevel = prevLevel;
+		s.prevGold = prevGold;
+		s.prevStrength = prevStrength;
+		s.prevDepth = prevDepth;
+		s.prevBranch = prevBranch;
+		s.prevItemValue = prevItemValue;
+		s.prevIdentified = prevIdentified;
+		s.prevCursedEquipped = prevCursedEquipped;
+		s.prevCarried = prevCarried;
+		s.prevCursedCarried = prevCursedCarried;
+		s.prevEquippedOverStrength = prevEquippedOverStrength;
+		s.prevDebuffCount = prevDebuffCount;
+		s.prevKills = prevKills;
+		s.prevCrafted = prevCrafted;
+		s.prevSneaks = prevSneaks;
+		s.prevTalentsSpent = prevTalentsSpent;
+		s.prevHunger = prevHunger;
+		s.prevMeals = prevMeals;
+		s.prevEngineTime = prevEngineTime;
+		s.snapshotValid = snapshotValid;
+		s.prevLevelIsCurrent = prevLevelMap == Dungeon.level;
+		s.prevLoot = prevLoot.clone();
+		s.prevHeapLoot = prevHeapLoot.clone();
+		s.lootNow = lootNow.clone();
+		s.heapNow = heapNow.clone();
+		s.summaryCarried = summaryCarried;
+		s.summaryIdentified = summaryIdentified;
+		s.summaryCursed = summaryCursed;
+		s.deepestPaid = deepestPaid;
+		s.lastStepAdvancedClock = lastStepAdvancedClock;
+		s.prevHeroPos = prevHeroPos;
+		s.bossClasses = new String[ bossLowest.size() ];
+		s.bossPositions = new int[ bossLowest.size() ];
+		s.bossValues = new int[ bossLowest.size() ];
+		int i = 0;
+		for (java.util.Map.Entry<com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob, Integer> entry : bossLowest.entrySet()){
+			s.bossClasses[ i ] = entry.getKey().getClass().getName();
+			s.bossPositions[ i ] = entry.getKey().pos;
+			s.bossValues[ i ] = entry.getValue();
+			i++;
+		}
+		s.stoodOn = new java.util.HashMap<>();
+		for (java.util.Map.Entry<Integer, java.util.BitSet> entry : stoodOn.entrySet()){
+			s.stoodOn.put( entry.getKey(), (java.util.BitSet) entry.getValue().clone() );
+		}
+		s.curriculumDeepest = curriculum.deepestSeen();
+		s.curriculumScale = curriculum.shapingScale();
+		return s;
+	}
+
+	public void restoreState( State s ){
+		ledger.restore( s.ledger );
+		prevExp = s.prevExp;
+		prevHp = s.prevHp;
+		prevMaxHp = s.prevMaxHp;
+		prevLevel = s.prevLevel;
+		prevGold = s.prevGold;
+		prevStrength = s.prevStrength;
+		prevDepth = s.prevDepth;
+		prevBranch = s.prevBranch;
+		prevItemValue = s.prevItemValue;
+		prevIdentified = s.prevIdentified;
+		prevCursedEquipped = s.prevCursedEquipped;
+		prevCarried = s.prevCarried;
+		prevCursedCarried = s.prevCursedCarried;
+		prevEquippedOverStrength = s.prevEquippedOverStrength;
+		prevDebuffCount = s.prevDebuffCount;
+		prevKills = s.prevKills;
+		prevCrafted = s.prevCrafted;
+		prevSneaks = s.prevSneaks;
+		prevTalentsSpent = s.prevTalentsSpent;
+		prevHunger = s.prevHunger;
+		prevMeals = s.prevMeals;
+		prevEngineTime = s.prevEngineTime;
+		snapshotValid = s.snapshotValid;
+		prevLevelMap = s.prevLevelIsCurrent ? Dungeon.level : null;
+		System.arraycopy( s.prevLoot, 0, prevLoot, 0, prevLoot.length );
+		System.arraycopy( s.prevHeapLoot, 0, prevHeapLoot, 0, prevHeapLoot.length );
+		System.arraycopy( s.lootNow, 0, lootNow, 0, lootNow.length );
+		System.arraycopy( s.heapNow, 0, heapNow, 0, heapNow.length );
+		summaryCarried = s.summaryCarried;
+		summaryIdentified = s.summaryIdentified;
+		summaryCursed = s.summaryCursed;
+		deepestPaid = s.deepestPaid;
+		lastStepAdvancedClock = s.lastStepAdvancedClock;
+		prevHeroPos = s.prevHeroPos;
+		bossLowest.clear();
+		if (Dungeon.level != null){
+			for (int i = 0; i < s.bossClasses.length; i++){
+				for (com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob mob : Dungeon.level.mobs){
+					if (mob.pos == s.bossPositions[ i ] && mob.getClass().getName().equals( s.bossClasses[ i ] )){
+						bossLowest.put( mob, s.bossValues[ i ] );
+						break;
+					}
+				}
+			}
+		}
+		stoodOn.clear();
+		for (java.util.Map.Entry<Integer, java.util.BitSet> entry : s.stoodOn.entrySet()){
+			stoodOn.put( entry.getKey(), (java.util.BitSet) entry.getValue().clone() );
+		}
+		curriculum.restoreState( s.curriculumDeepest, s.curriculumScale );
+		stairPotential.reset();
+	}
+
 	public RewardModel( EnvConfig config, RewardLedger ledger, Curriculum curriculum ){
 		this.config = config;
 		this.ledger = ledger;

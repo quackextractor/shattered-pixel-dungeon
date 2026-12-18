@@ -29,7 +29,7 @@ public final class EvalCommand {
 		Cli.boot( options );
 		EnvConfig config = Cli.configFor( options );
 		if (args[ 0 ].equals( "teacher" )){
-			evaluateTeacher( new SPDEnv( config, HeadlessGame.install() ), episodes );
+			evaluateTeacher( new SPDEnv( config, HeadlessGame.install() ), episodes, options.hero );
 			return;
 		}
 		File weights = CliOptions.resolve( new File( args[ 0 ] ) );
@@ -47,22 +47,26 @@ public final class EvalCommand {
 		}
 	}
 
-	private static void evaluateTeacher( SPDEnv env, int episodes ){
+	private static void evaluateTeacher( SPDEnv env, int episodes, HeroClass hero ){
 		long start = System.nanoTime();
-		int deepest = 0, floor4 = 0, floor6 = 0, turns = 0;
+		int deepest = 0, floor4 = 0, floor6 = 0, wins = 0, turns = 0;
 		int[] secondary = new int[ 1 ];
 		for (int e = 0; e < episodes; e++){
-			env.reset( "EVAL-" + e, HEROES[ e % HEROES.length ] );
+			env.reset( "EVAL-" + e, hero );
 			DescentBot bot = new DescentBot();
 			while (env.running()) env.step( bot.act( env, secondary ), secondary[ 0 ] );
 			int depth = Statistics.deepestFloor;
 			deepest += depth;
 			if (depth >= 4) floor4++;
 			if (depth >= 6) floor6++;
+			if (env.endReason() == com.shatteredpixel.shatteredpixeldungeon.superintelligence.reward.RewardModel.TerminateReason.VICTORY) wins++;
 			turns += env.turnsTotal();
+			if (env.endReason() != com.shatteredpixel.shatteredpixeldungeon.superintelligence.reward.RewardModel.TerminateReason.VICTORY){
+				System.out.printf( "  %s %-7s depth %d turns %d %s%n", hero, "EVAL-" + e, depth, env.turnsTotal(), env.endReason() );
+			}
 		}
-		System.out.printf( "[OK]     teacher: depth %.3f, floor 4+ %d, floor 6+ %d, turns %d, %d episodes in %.0f s%n",
-				deepest / (double) episodes, floor4, floor6, turns / episodes, episodes, ( System.nanoTime() - start ) / 1e9 );
+		System.out.printf( "[OK]     teacher %s: win %d/%d, depth %.3f, floor 4+ %d, floor 6+ %d, turns %d, %d episodes in %.0f s%n",
+				hero, wins, episodes, deepest / (double) episodes, floor4, floor6, turns / episodes, episodes, ( System.nanoTime() - start ) / 1e9 );
 	}
 
 	private static void printRow( long[][] confusion, int teacher ){
