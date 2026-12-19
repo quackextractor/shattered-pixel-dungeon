@@ -20,6 +20,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Swarm;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Warlock;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogDzewa;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogFist;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
 import com.shatteredpixel.shatteredpixeldungeon.items.keys.IronKey;
 import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
@@ -162,7 +163,7 @@ public final class Tactics {
 			Mob mob = hero.visibleEnemy( i );
 			if (!mob.isAlive() || leftAlone( mob ) || invulnerable( mob )) continue;
 			if (mob instanceof DM300 && ((DM300) mob).isSupercharged()) continue;
-			if (mob instanceof Pylon && pylon == null) pylon = mob;
+			if (mob instanceof Pylon && mob.state == mob.HUNTING && pylon == null) pylon = mob;
 			Mob ward = guardian( mob );
 			if (ward != null){
 				if (Dungeon.level.adjacent( ward.pos, hero.pos )){
@@ -183,6 +184,7 @@ public final class Tactics {
 		if (hit == null) hit = direction( mask, foe );
 		if (hit == null && guardian == null && foe == null && seek != null) hit = approach( mask, seek );
 		if (hit == null) hit = direction( mask, skeleton );
+		if (hit == null) hit = direction( mask, pylon );
 		if (hit == null && guardian == null && foe == null && skeleton == null && seek == null && pylon != null) hit = approach( mask, pylon );
 		return hit;
 	}
@@ -199,12 +201,15 @@ public final class Tactics {
 	}
 
 	static boolean leftAlone( Mob mob ){
+		if (mob instanceof NPC) return true;
 		if (mob instanceof Piranha) return !Dungeon.level.water[ Dungeon.hero.pos ]
 				&& !Dungeon.level.adjacent( mob.pos, Dungeon.hero.pos );
 		return Travel.peaceful( mob );
 	}
 
 	static boolean invulnerable( Mob mob ){
+		if (mob instanceof Pylon) return mob.alignment != com.shatteredpixel.shatteredpixeldungeon.actors.Char.Alignment.ENEMY;
+		if (mob instanceof DM300) return ((DM300) mob).isSupercharged();
 		return (mob instanceof YogFist || mob instanceof YogDzewa) && mob.isInvulnerable( Dungeon.hero.getClass() );
 	}
 
@@ -278,7 +283,12 @@ public final class Tactics {
 		boolean[] open = new boolean[ level.length() ];
 		for (int c = 0; c < open.length; c++) open[ c ] = level.passable[ c ] && !level.avoid[ c ];
 		for (Mob mob : level.mobs) open[ mob.pos ] = false;
-		return approach( mask, level, open, target );
+		step = approach( mask, level, open, target );
+		if (step != null || !(target instanceof Pylon)) return step;
+		boolean[] raw = new boolean[ level.length() ];
+		for (int c = 0; c < raw.length; c++) raw[ c ] = level.passable[ c ];
+		for (Mob mob : level.mobs) raw[ mob.pos ] = false;
+		return approach( mask, level, raw, target );
 	}
 
 	private static Action approach( float[] mask, Level level, boolean[] walk, Mob target ){
@@ -403,6 +413,7 @@ public final class Tactics {
 			endDance();
 			return null;
 		}
+		if (superchargedBoss()) return null;
 		if (hunters.isEmpty()){
 			if (door < 0) return null;
 			return dance( mask, hero, level, null );

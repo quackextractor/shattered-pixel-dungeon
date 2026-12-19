@@ -3,9 +3,11 @@ package com.shatteredpixel.shatteredpixeldungeon.superintelligence.env;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MindVision;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.duelist.ElementalStrike;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Pylon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfForce;
@@ -14,6 +16,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.quest.Pickaxe;
 import com.shatteredpixel.shatteredpixeldungeon.levels.MiningLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
+import com.watabou.utils.PathFinder;
 
 final class Surroundings {
 
@@ -48,6 +51,46 @@ final class Surroundings {
 
 	static int farTargetCell(){
 		Hero hero = Dungeon.hero;
+		if (hero != null && Dungeon.level != null){
+			Mob pylon = null;
+			for (Mob mob : Dungeon.level.mobs){
+				if (mob instanceof Pylon && mob.state == mob.HUNTING
+						&& (pylon == null || Dungeon.level.distance( hero.pos, mob.pos ) < Dungeon.level.distance( hero.pos, pylon.pos ))) pylon = mob;
+				if (!(mob instanceof Pylon) || mob.state != mob.HUNTING) continue;
+				int best = -1;
+				for (int d : PathFinder.NEIGHBOURS8){
+					int cell = mob.pos + d;
+					if (!insideMap( cell ) || !Dungeon.level.passable[ cell ] || Actor.findChar( cell ) != null) continue;
+					if (Travel.hazards( Dungeon.level )[ cell ]) continue;
+					if (new Ballistica( hero.pos, cell, Ballistica.PROJECTILE ).collisionPos != cell) continue;
+					if (best < 0 || Dungeon.level.distance( hero.pos, cell ) < Dungeon.level.distance( hero.pos, best )) best = cell;
+				}
+				if (best >= 0) return best;
+			}
+			if (pylon != null){
+				int best = -1;
+				int bestScore = Integer.MAX_VALUE;
+				boolean[] open = new boolean[ Dungeon.level.length() ];
+				boolean[] hazards = Travel.hazards( Dungeon.level );
+				for (int c = 0; c < open.length; c++) open[ c ] = Dungeon.level.passable[ c ] && !hazards[ c ];
+				open[ pylon.pos ] = true;
+				PathFinder.buildDistanceMap( pylon.pos, open );
+				for (int cell = 0; cell < Dungeon.level.length(); cell++){
+					if (!insideMap( cell ) || !Dungeon.level.passable[ cell ] || Actor.findChar( cell ) != null) continue;
+					if (hazards[ cell ]) continue;
+					if (PathFinder.distance[ cell ] == Integer.MAX_VALUE) continue;
+					int fromHero = Dungeon.level.distance( hero.pos, cell );
+					if (fromHero < 2) continue;
+					if (new Ballistica( hero.pos, cell, Ballistica.PROJECTILE ).collisionPos != cell) continue;
+					int score = PathFinder.distance[ cell ] * 100 + fromHero;
+					if (score < bestScore){
+						bestScore = score;
+						best = cell;
+					}
+				}
+				if (best >= 0) return best;
+			}
+		}
 		for (int cell = 0; cell < Dungeon.level.length(); cell++){
 			if (!insideMap( cell ) || !Dungeon.level.passable[ cell ]
 					|| Actor.findChar( cell ) != null) continue;
@@ -60,22 +103,28 @@ final class Surroundings {
 	}
 
 	static int visibleEnemyCount(){
-		int count = 0;
+		return targetableEnemyCells().size();
+	}
+
+	private static java.util.List< Integer > targetableEnemyCells(){
+		Hero hero = Dungeon.hero;
+		int heroPos = hero.pos;
+		java.util.List< Integer > cells = new java.util.ArrayList<>();
+		boolean mind = hero.buff( MindVision.class ) != null;
 		for (Mob mob : Dungeon.level.mobs){
-			if (mob.alignment == Char.Alignment.ENEMY && mob.isAlive() && mob.invisible == 0
-					&& Dungeon.level.heroFOV[ mob.pos ]) count++;
+			if (mob.alignment != Char.Alignment.ENEMY || !mob.isAlive() || mob.invisible != 0) continue;
+			boolean targetable = Dungeon.level.heroFOV[ mob.pos ]
+					|| (mind && hero.mindVisionEnemies.contains( mob )
+					&& new Ballistica( heroPos, mob.pos, Ballistica.PROJECTILE ).collisionPos == mob.pos);
+			if (targetable) cells.add( mob.pos );
 		}
-		return count;
+		cells.sort( java.util.Comparator.< Integer >comparingInt( c -> Dungeon.level.distance( heroPos, c ) ).thenComparingInt( c -> c ) );
+		return cells;
 	}
 
 	static int enemyTarget( int index ){
 		int hero = Dungeon.hero.pos;
-		java.util.List< Integer > cells = new java.util.ArrayList<>();
-		for (Mob mob : Dungeon.level.mobs){
-			if (mob.alignment == Char.Alignment.ENEMY && mob.isAlive() && mob.invisible == 0
-					&& Dungeon.level.heroFOV[ mob.pos ]) cells.add( mob.pos );
-		}
-		cells.sort( java.util.Comparator.< Integer >comparingInt( c -> Dungeon.level.distance( hero, c ) ).thenComparingInt( c -> c ) );
+		java.util.List< Integer > cells = targetableEnemyCells();
 		int k = index - TARGET_COUNT;
 		if (index == ActionMapper.SELF_TARGET_ALIAS && k >= cells.size()) return hero;
 		if (index == ActionMapper.SELF_TARGET) return hero;

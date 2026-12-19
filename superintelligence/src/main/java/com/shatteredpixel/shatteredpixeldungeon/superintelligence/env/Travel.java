@@ -18,6 +18,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GnollExile;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Statue;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
+import com.shatteredpixel.shatteredpixeldungeon.levels.CavesBossLevel.PylonEnergy;
 import com.shatteredpixel.shatteredpixeldungeon.items.Dewdrop;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.keys.CrystalKey;
@@ -35,7 +36,7 @@ public final class Travel {
 
 	private static final java.util.Set< Class< ? > > HARMFUL = java.util.Set.of( ToxicGas.class, CorrosiveGas.class,
 			ConfusionGas.class, ParalyticGas.class, StenchGas.class, Fire.class, Inferno.class, Electricity.class,
-			Freezing.class, Blizzard.class );
+			Freezing.class, Blizzard.class, PylonEnergy.class );
 
 	private static final float GAS_MEMORY_TURNS = 30f;
 

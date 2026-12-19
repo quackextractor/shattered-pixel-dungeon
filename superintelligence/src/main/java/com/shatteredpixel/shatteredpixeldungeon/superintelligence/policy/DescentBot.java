@@ -6,6 +6,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bleeding;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Burning;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MindVision;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Ooze;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Poison;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -16,6 +17,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Pylon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogDzewa;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogFist;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
 import com.shatteredpixel.shatteredpixeldungeon.items.Amulet;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
@@ -25,6 +27,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.bags.Bag;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TimekeepersHourglass;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.UnstableSpellbook;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Blandfruit;
@@ -36,7 +39,9 @@ import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfIdentify;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfRemoveCurse;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfUpgrade;
+import com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfBlink;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfBlastWave;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.SpiritBow;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
@@ -118,6 +123,8 @@ public final class DescentBot {
 
 	private int pendingSlot = -1;
 	private Item activeItem;
+	private int throwCell = -1;
+	private boolean hourglassPending;
 
 	private Action useAt( int slot ){
 		pendingSlot = slot;
@@ -167,6 +174,11 @@ public final class DescentBot {
 				secondary[ 0 ] = TalentChoice.pick( env );
 				return Action.MENU_SELECT;
 			case MENU:
+				if (hourglassPending){
+					hourglassPending = false;
+					secondary[ 0 ] = 1;
+					return legal( mask, Action.MENU_SELECT ) ? Action.MENU_SELECT : Action.CANCEL;
+				}
 				if (ClassKit.spellMenu()){
 					int option = ClassKit.spellOption( Dungeon.hero );
 					if (option < 0) return Action.CANCEL;
@@ -176,6 +188,15 @@ public final class DescentBot {
 				}
 				return legal( mask, Action.MENU_SELECT ) ? Action.MENU_SELECT : Action.CANCEL;
 			case TARGETING:
+				if (throwCell >= 0){
+					int cell = throwCell;
+					throwCell = -1;
+					int seat = aimSeatCell( env, cell );
+					if (seat < 0) return Action.CANCEL;
+					if (!labelling) executed( env, Action.USE, seat );
+					secondary[ 0 ] = seat;
+					return Action.USE;
+				}
 				int seat = aimSeat( env, throwTarget != null ? throwTarget : aimed() );
 				throwTarget = null;
 				if (seat < 0) return Action.CANCEL;
@@ -224,6 +245,7 @@ public final class DescentBot {
 	private Action world( SPDEnv env, float[] mask ){
 		Hero hero = Dungeon.hero;
 		pendingSlot = -1;
+		throwCell = -1;
 		if (needsAmuletRoom() && legal( mask, Action.DROP )){
 			dropping = true;
 			return Action.DROP;
@@ -240,6 +262,23 @@ public final class DescentBot {
 			int weapon = Tactics.bossWeaponSlot( env );
 			if (weapon >= 0 && legal( mask, Action.USE )) return useAt( weapon );
 		}
+		if (legal( mask, Action.USE )){
+			int hourglass = hourglassSlot( env );
+			if (hourglass >= 0){
+				hourglassPending = true;
+				return useAt( hourglass );
+			}
+		}
+		if (superchargedBoss() && legal( mask, Action.USE )){
+			Mob pylon = bossTarget();
+			int blink = blinkSlot( env );
+			int cell = env.mapper().farTarget();
+			if (pylon instanceof Pylon && blink >= 0 && cell >= 0
+					&& !Dungeon.level.adjacent( hero.pos, pylon.pos )){
+				throwCell = cell;
+				return useAt( blink );
+			}
+		}
 		Action rush = bossRush( mask );
 		if (rush != null) return rush;
 		boolean noEnemies = noThreats( hero );
@@ -251,6 +290,13 @@ public final class DescentBot {
 			int defense = CombatItems.defensiveSlot( env );
 			if (defense >= 0) return useAt( defense );
 		}
+		if (legal( mask, Action.USE )){
+			CombatItems.Throw gas = CombatItems.throwSlot( env, true );
+			if (gas != null){
+				throwTarget = gas.target;
+				return useAt( gas.slot );
+			}
+		}
 		int ranged = rangedSlot( env );
 		Action tactic = tactics.act( mask, ranged >= 0 && legal( mask, Action.USE ) );
 		tacticStep = tactic;
@@ -260,6 +306,14 @@ public final class DescentBot {
 		tacticStep = attack( mask );
 		if (tacticStep == null && foeBeside() && legal( mask, Action.WAIT )) tacticStep = Action.WAIT;
 		if (tacticStep != null) return tacticStep;
+		Mob pylon = bossTarget();
+		if (pylon instanceof Pylon
+				&& (superchargedBoss()
+				|| (hero.fieldOfView != null && hero.fieldOfView[ pylon.pos ]) || Travel.known( Dungeon.level, pylon.pos )
+				|| hero.mindVisionEnemies.contains( pylon ))){
+			Action pylonStep = Tactics.approach( mask, pylon );
+			if (pylonStep != null) return pylonStep;
+		}
 		Action escape = escape( mask );
 		tacticStep = escape;
 		if (escape != null) return escape;
@@ -294,7 +348,8 @@ public final class DescentBot {
 		Action lure = lureFist( mask );
 		if (lure != null) return lure;
 		Mob boss = bossTarget();
-		if (boss != null && ((hero.fieldOfView != null && hero.fieldOfView[ boss.pos ]) || Travel.known( Dungeon.level, boss.pos ))){
+		if (boss != null && (boss instanceof DM300
+				|| (hero.fieldOfView != null && hero.fieldOfView[ boss.pos ]) || Travel.known( Dungeon.level, boss.pos ))){
 			Action approach = Tactics.approach( mask, boss );
 			if (approach != null) return approach;
 		}
@@ -310,11 +365,10 @@ public final class DescentBot {
 		return huntStep;
 	}
 
-	private static Action calmStep( float[] mask, boolean calm, boolean fed, boolean noEnemies ){
+	private Action calmStep( float[] mask, boolean calm, boolean fed, boolean noEnemies ){
 		Hero hero = Dungeon.hero;
 		if (calm && Dungeon.bossLevel() && hero.HP < hero.HT) return Action.REST;
-		if (calm && Dungeon.bossLevel( Dungeon.depth + 1 ) && hero.HP < hero.HT
-				&& (hero.pos == Dungeon.level.exit() || (!legal( mask, Action.TRAVEL_ITEM ) && !legal( mask, Action.TRAVEL_EXPLORE )))) return Action.REST;
+		if (calm && Dungeon.bossLevel( Dungeon.depth + 1 ) && hero.HP < hero.HT) return Action.REST;
 		if (calm && hero.HP * 10 < hero.HT * (fed ? 9 : 6)) return Action.REST;
 		if (noEnemies && legal( mask, Action.TRAVEL_ITEM )) return Action.TRAVEL_ITEM;
 		if (noEnemies && legal( mask, Action.TRAVEL_EXPLORE )) return Action.TRAVEL_EXPLORE;
@@ -327,11 +381,11 @@ public final class DescentBot {
 		Mob best = null;
 		int bestDist = Integer.MAX_VALUE;
 		for (Mob mob : level.mobs){
-			if (!mob.isAlive() || Tactics.leftAlone( mob ) || Tactics.invulnerable( mob )) continue;
+			if (!mob.isAlive() || mob.alignment != Char.Alignment.ENEMY || mob instanceof NPC
+					|| Tactics.leftAlone( mob ) || Tactics.invulnerable( mob )) continue;
 			if (mob instanceof Pylon) continue;
 			if (mob instanceof DM300 && ((DM300) mob).isSupercharged()) continue;
 			if (mob.hasProperty( Char.Property.BOSS )) continue;
-			if (mob.state != mob.HUNTING) continue;
 			int dist = PathFinder.distance[ mob.pos ];
 			if (dist == Integer.MAX_VALUE) continue;
 			if (best == null || dist < bestDist || (dist == bestDist && mob.pos < best.pos)){
@@ -343,8 +397,8 @@ public final class DescentBot {
 			preyLevel = level;
 			preyTarget = null;
 		}
-		if (preyTarget != null && preyTarget.isAlive() && preyTarget.state == preyTarget.HUNTING
-				&& !Tactics.leftAlone( preyTarget ) && !Tactics.invulnerable( preyTarget )
+		if (preyTarget != null && preyTarget.isAlive() && preyTarget.alignment == Char.Alignment.ENEMY
+				&& !(preyTarget instanceof NPC) && !Tactics.leftAlone( preyTarget ) && !Tactics.invulnerable( preyTarget )
 				&& !(preyTarget instanceof Pylon) && !(preyTarget instanceof DM300 && ((DM300) preyTarget).isSupercharged())
 				&& !preyTarget.hasProperty( Char.Property.BOSS )){
 			int dist = PathFinder.distance[ preyTarget.pos ];
@@ -470,10 +524,12 @@ public final class DescentBot {
 	}
 
 	private static Mob bossTarget(){
-		Mob boss = null, invulnerable = null;
+		Mob boss = null, invulnerable = null, pylon = null;
 		Hero hero = Dungeon.hero;
 		for (Mob mob : Dungeon.level.mobs){
 			if (!mob.isAlive() || Tactics.leftAlone( mob )) continue;
+			if (mob instanceof Pylon && mob.state == mob.HUNTING
+					&& (pylon == null || Dungeon.level.distance( hero.pos, mob.pos ) < Dungeon.level.distance( hero.pos, pylon.pos ))) pylon = mob;
 			if (Tactics.invulnerable( mob )){
 				if (mob instanceof YogFist){
 					if (invulnerable == null || Dungeon.level.distance( hero.pos, mob.pos ) < Dungeon.level.distance( hero.pos, invulnerable.pos )) invulnerable = mob;
@@ -482,10 +538,12 @@ public final class DescentBot {
 			}
 			if (mob instanceof YogFist) return mob;
 			if (mob instanceof DM300 && ((DM300) mob).isSupercharged()) continue;
-			if (mob.hasProperty( Char.Property.BOSS ) && mob.state == mob.HUNTING){
+			if ((mob.hasProperty( Char.Property.BOSS ) && mob.state == mob.HUNTING)
+					|| (mob instanceof DM300 && mob.state != mob.SLEEPING)){
 				if (boss == null || Dungeon.level.distance( hero.pos, mob.pos ) < Dungeon.level.distance( hero.pos, boss.pos )) boss = mob;
 			}
 		}
+		if (pylon != null) return pylon;
 		return boss != null ? boss : invulnerable;
 	}
 
@@ -598,12 +656,32 @@ public final class DescentBot {
 		return false;
 	}
 
+	private static boolean superchargedBoss(){
+		for (Mob mob : Dungeon.level.mobs){
+			if (mob.isAlive() && mob instanceof DM300 && ((DM300) mob).isSupercharged()) return true;
+		}
+		return false;
+	}
+
+	private static int blinkSlot( SPDEnv env ){
+		float[] mask = env.slotMask();
+		java.util.ArrayList<Item> slots = env.mapper().slots();
+		int n = Math.min( mask.length, slots.size() );
+		for (int i = 0; i < n; i++){
+			if (mask[ i ] > 0.5f && slots.get( i ) instanceof StoneOfBlink) return i;
+		}
+		return -1;
+	}
+
 	private static boolean bossHunting(){
 		Hero hero = Dungeon.hero;
 		int count = hero.visibleEnemies();
 		for (int i = 0; i < count; i++){
 			Mob mob = hero.visibleEnemy( i );
 			if (mob.isAlive() && mob.state == mob.HUNTING && mob.hasProperty( Char.Property.BOSS )) return true;
+		}
+		for (Mob mob : Dungeon.level.mobs){
+			if (mob.isAlive() && mob instanceof DM300) return true;
 		}
 		return false;
 	}
@@ -689,6 +767,13 @@ public final class DescentBot {
 		return -1;
 	}
 
+	private static int aimSeatCell( SPDEnv env, int cell ){
+		for (int i = 0; i < ActionMapper.TARGET_COUNT; i++){
+			if (env.mapper().targetCell( i ) == cell) return i;
+		}
+		return -1;
+	}
+
 	private Mob aimed(){
 		Mob far = shootable();
 		if (far != null) return far;
@@ -713,9 +798,17 @@ public final class DescentBot {
 				continue;
 			}
 			if (far == null && near == null) continue;
+			boolean pushBoss = target instanceof DM300 && ((DM300) target).isSupercharged();
+			if (pushBoss){
+				if (item instanceof WandOfBlastWave && ((Wand) item).curCharges > 0) return i;
+				continue;
+			}
 			if (far != null && (item instanceof SpiritBow || item instanceof MissileWeapon || ClassKit.usefulSpell( item, Dungeon.hero )
 					|| ClassKit.lunges( item, Dungeon.hero, shootable() ))) return i;
-			if (item instanceof Wand && ((Wand) item).curCharges > 0) return i;
+			if (item instanceof Wand && ((Wand) item).curCharges > 0){
+				if (item instanceof WandOfBlastWave && (target instanceof Pylon || target instanceof DM300)) continue;
+				return i;
+			}
 		}
 		return -1;
 	}
@@ -723,13 +816,13 @@ public final class DescentBot {
 	private Mob adjacentWandTarget(){
 		Hero hero = Dungeon.hero;
 		Mob best = null;
-		int count = hero.visibleEnemies();
-		for (int i = 0; i < count; i++){
-			Mob mob = hero.visibleEnemy( i );
+		java.util.ArrayList< Mob > enemies = enemyTargets();
+		for (int i = 0; i < enemies.size(); i++){
+			Mob mob = enemies.get( i );
 			if (!mob.isAlive() || !Dungeon.level.adjacent( hero.pos, mob.pos ) || futile( mob )) continue;
 			if (Travel.peaceful( mob ) || Tactics.leftAlone( mob ) || Tactics.invulnerable( mob )) continue;
-			if (mob.state == mob.SLEEPING || mob.state == mob.WANDERING) continue;
-			if (mob instanceof DM300 && ((DM300) mob).isSupercharged()) continue;
+			if ((mob.state == mob.SLEEPING || mob.state == mob.WANDERING) && !(mob instanceof DM300)) continue;
+			if (mob instanceof DM300 && ((DM300) mob).isSupercharged() && !hasBlastWave( hero )) continue;
 			if (Tactics.guardian( mob ) != null) continue;
 			if (new Ballistica( hero.pos, mob.pos, Ballistica.PROJECTILE ).collisionPos != mob.pos) continue;
 			if (!preferWand( hero, mob )) continue;
@@ -738,20 +831,50 @@ public final class DescentBot {
 		return best;
 	}
 
+	private static java.util.ArrayList< Mob > enemyTargets(){
+		Hero hero = Dungeon.hero;
+		java.util.ArrayList< Mob > enemies = new java.util.ArrayList<>();
+		java.util.HashSet< Integer > seen = new java.util.HashSet<>();
+		int count = hero.visibleEnemies();
+		for (int i = 0; i < count; i++){
+			Mob mob = hero.visibleEnemy( i );
+			if (mob.alignment != Char.Alignment.ENEMY) continue;
+			if (seen.add( mob.pos )) enemies.add( mob );
+		}
+		if (hero.buff( MindVision.class ) != null){
+			for (Mob mob : hero.mindVisionEnemies){
+				if (!mob.isAlive() || mob.alignment != Char.Alignment.ENEMY || mob.invisible != 0) continue;
+				if (!seen.add( mob.pos )) continue;
+				if (new Ballistica( hero.pos, mob.pos, Ballistica.PROJECTILE ).collisionPos != mob.pos) continue;
+				enemies.add( mob );
+			}
+		}
+		return enemies;
+	}
+
 	private static boolean preferWand( Hero hero, Mob mob ){
-		return hero.HP * 2 <= hero.HT || hero.attackSkill( mob ) < mob.defenseSkill( hero );
+		if (mob instanceof DM300 && ((DM300) mob).isSupercharged()) return true;
+		if (hero.attackSkill( mob ) < mob.defenseSkill( hero )) return true;
+		return !mob.hasProperty( Char.Property.BOSS ) && hero.HP * 2 <= hero.HT;
+	}
+
+	private static boolean hasBlastWave( Hero hero ){
+		for (Item item : hero.belongings.backpack.items){
+			if (item instanceof WandOfBlastWave && ((Wand) item).curCharges > 0) return true;
+		}
+		return false;
 	}
 
 	private Mob shootable(){
 		Hero hero = Dungeon.hero;
 		Mob best = null;
-		int count = hero.visibleEnemies();
-		for (int i = 0; i < count; i++){
-			Mob mob = hero.visibleEnemy( i );
+		java.util.ArrayList< Mob > enemies = enemyTargets();
+		for (int i = 0; i < enemies.size(); i++){
+			Mob mob = enemies.get( i );
 			int range = Dungeon.level.distance( hero.pos, mob.pos );
 			if (!mob.isAlive() || range < 2 || futile( mob ) || Travel.peaceful( mob )) continue;
 			if (Tactics.invulnerable( mob )) continue;
-			if (mob.state == mob.SLEEPING || mob.state == mob.WANDERING) continue;
+			if ((mob.state == mob.SLEEPING || mob.state == mob.WANDERING) && !(mob instanceof DM300)) continue;
 			if (mob instanceof DM300 && ((DM300) mob).isSupercharged()) continue;
 			if (Tactics.guardian( mob ) != null) continue;
 			if (new Ballistica( hero.pos, mob.pos, Ballistica.PROJECTILE ).collisionPos != mob.pos) continue;
@@ -926,6 +1049,29 @@ public final class DescentBot {
 			}
 		}
 		return first;
+	}
+
+	private static int hourglassSlot( SPDEnv env ){
+		int slot = slotOf( env, TimekeepersHourglass.class );
+		if (slot < 0) return -1;
+		Item item = env.mapper().slot( slot );
+		Hero hero = Dungeon.hero;
+		if (!(item instanceof TimekeepersHourglass) || !item.isEquipped( hero )) return -1;
+		if (!item.actions( hero ).contains( TimekeepersHourglass.AC_ACTIVATE )) return -1;
+		if (hero.buff( TimekeepersHourglass.timeFreeze.class ) != null
+				|| hero.buff( TimekeepersHourglass.timeStasis.class ) != null) return -1;
+		int count = hero.visibleEnemies();
+		int threats = 0, adjacent = 0;
+		for (int i = 0; i < count; i++){
+			Mob mob = hero.visibleEnemy( i );
+			if (mob.isAlive() && mob.state == mob.HUNTING && !Tactics.leftAlone( mob ) && !Tactics.invulnerable( mob )){
+				threats++;
+				if (Dungeon.level.adjacent( mob.pos, hero.pos )) adjacent++;
+			}
+		}
+		boolean danger = (bossHunting() && adjacent > 0)
+				|| (threats >= 2 && adjacent > 0 && hero.HP * 3 <= hero.HT * 2);
+		return danger ? slot : -1;
 	}
 
 	private static int slotOfItem( SPDEnv env, Item wanted ){

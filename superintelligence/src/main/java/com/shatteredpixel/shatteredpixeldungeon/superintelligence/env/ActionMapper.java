@@ -533,6 +533,10 @@ public class ActionMapper {
 		return Surroundings.targetCell( index );
 	}
 
+	public int farTarget(){
+		return Surroundings.farTargetCell();
+	}
+
 	public boolean adjacentForSale(){
 		return Surroundings.adjacentForSale();
 	}

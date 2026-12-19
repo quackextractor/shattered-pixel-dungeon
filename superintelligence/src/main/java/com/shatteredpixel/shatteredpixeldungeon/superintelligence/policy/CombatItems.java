@@ -8,8 +8,11 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.BlobImmunity;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Haste;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MindVision;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Pylon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.MirrorImage;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb;
@@ -22,6 +25,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfFrost;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHaste;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfInvisibility;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfLiquidFlame;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfMindVision;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfParalyticGas;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfPurity;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfToxicGas;
@@ -46,16 +50,22 @@ final class CombatItems {
 	static final class Throw {
 		final int slot;
 		final Mob target;
+		final boolean gas;
 
-		Throw( int slot, Mob target ){
+		Throw( int slot, Mob target, boolean gas ){
 			this.slot = slot;
 			this.target = target;
+			this.gas = gas;
 		}
 	}
 
 	private CombatItems(){}
 
 	static Throw throwSlot( SPDEnv env ){
+		return throwSlot( env, false );
+	}
+
+	static Throw throwSlot( SPDEnv env, boolean gasOnly ){
 		Hero hero = Dungeon.hero;
 		float[] mask = env.slotMask();
 		ArrayList< Item > slots = env.mapper().slots();
@@ -66,6 +76,7 @@ final class CombatItems {
 			Item item = slots.get( i );
 			if (mask[ i ] < 0.5f || item == null) continue;
 			boolean gas = item instanceof PotionOfParalyticGas || item instanceof PotionOfToxicGas;
+			if (gasOnly && !gas) continue;
 			int radius = explosion( item );
 			if (radius < 0 && !gas) continue;
 			boolean known = !(item instanceof Potion) || ((Potion) item).isKnown();
@@ -76,7 +87,7 @@ final class CombatItems {
 			double score = throwScore( hero, item, target );
 			if (score > bestScore){
 				bestScore = score;
-				best = new Throw( i, target );
+				best = new Throw( i, target, gas );
 			}
 		}
 		return best;
@@ -148,6 +159,13 @@ final class CombatItems {
 		return distance == radius + 1;
 	}
 
+	private static boolean superchargedBoss( Hero hero ){
+		for (Mob mob : Dungeon.level.mobs){
+			if (mob instanceof DM300 && ((DM300) mob).isSupercharged() && mob.isAlive()) return true;
+		}
+		return false;
+	}
+
 	private static int chebyshev( int a, int b ){
 		int w = Dungeon.level.width();
 		int ax = a % w, ay = a / w;
@@ -200,13 +218,16 @@ final class CombatItems {
 			} else if (item instanceof PotionOfHaste){
 				if (hero.buff( Haste.class ) == null && (boss || (threats >= 2 && adjacent > 0) || (critical && threats > 0))) return i;
 			} else if (item instanceof PotionOfInvisibility){
-				if (hero.buff( Invisibility.class ) == null && critical && threats > 0) return i;
+				if (hero.buff( Invisibility.class ) == null
+						&& ((critical && threats > 0) || (boss && superchargedBoss( hero )))) return i;
 			} else if (item instanceof PotionOfShielding){
 				if (hero.buff( Barrier.class ) == null && ((boss && hurt) || (hurt && adjacent > 0) || (critical && threats > 0))) return i;
 			} else if (item instanceof PotionOfEarthenArmor){
 				if (hero.buff( Barkskin.class ) == null && (boss || (hurt && adjacent > 0))) return i;
 			} else if (item instanceof PotionOfCleansing){
 				if (hasDebuff( hero ) && (critical || (boss && hurt) || (threats >= 2 && adjacent > 0))) return i;
+			} else if (item instanceof PotionOfMindVision){
+				if (boss && hero.buff( MindVision.class ) == null && dm300ChargingSoon( hero )) return i;
 			}
 		}
 		return -1;
@@ -228,6 +249,18 @@ final class CombatItems {
 
 	private static boolean hasMirrorImage(){
 		for (Mob mob : Dungeon.level.mobs) if (mob instanceof MirrorImage && mob.isAlive()) return true;
+		return false;
+	}
+
+	private static boolean dm300ChargingSoon( Hero hero ){
+		int count = hero.visibleEnemies();
+		for (int i = 0; i < count; i++){
+			Mob mob = hero.visibleEnemy( i );
+			if (mob instanceof DM300 && mob.isAlive()){
+				DM300 dm = (DM300) mob;
+				return dm.isSupercharged();
+			}
+		}
 		return false;
 	}
 

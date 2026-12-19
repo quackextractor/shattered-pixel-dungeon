@@ -2,7 +2,25 @@ package com.shatteredpixel.shatteredpixeldungeon.superintelligence.diag;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHaste;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfInvisibility;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfParalyticGas;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfPurity;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfEarthenArmor;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfShielding;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfUpgrade;
+import com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfBlink;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.cli.Cli;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.cli.CliOptions;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Action;
@@ -36,23 +54,121 @@ public final class RetryDiag {
 		run( env, hero, seed, attempts, epsilon );
 	}
 
+	private static final class Entry {
+		final StateSnapshot snap;
+		final int score;
+		final int depth;
+		final int hp;
+		final int turns;
+
+		Entry( StateSnapshot snap, int score, int depth, int hp, int turns ){
+			this.snap = snap;
+			this.score = score;
+			this.depth = depth;
+			this.hp = hp;
+			this.turns = turns;
+		}
+	}
+
+	private static final int BEAM = 60;
+
 	private static void run( SPDEnv env, HeroClass hero, String seed, int attempts, float epsilon ){
 		long start = System.nanoTime();
 		env.reset( seed, hero );
-		StateSnapshot checkpoint = StateSnapshot.capture( env );
-		int checkpointDepth = Dungeon.depth;
-		int used = 0;
+		List<Entry> beam = new ArrayList<>();
+		consider( beam, env, 0 );
 		int maxDepth = 1;
-		while (true){
+		int bestScore = 0;
+		for (int used = 0; used < attempts; used++){
+			if (beam.isEmpty()) break;
+			beam.sort( (a,b) -> Integer.compare( b.score, a.score ));
+			Random chooser = new Random( 0x9E3779B97F4A7C15L * ( used + 1 ) ^ seed.hashCode() );
+			int index = (int)( -Math.log( 1 - chooser.nextDouble()) * 2.0 );
+			if (chooser.nextFloat() < 0.25f) index = chooser.nextInt( beam.size());
+			if (index >= beam.size()) index = beam.size() - 1;
+			Entry base = beam.get( index );
+			base.snap.restore( env );
+			int previousDepth = Dungeon.depth;
+			int lastTurn = env.turnsTotal();
+			String traceUsed = System.getenv( "SPD_RETRY_TRACE" );
+			boolean trace = traceUsed != null && (traceUsed.equals( "last" ) ? used == attempts - 1 : traceUsed.equals( Integer.toString( used )));
 			DescentBot bot = new DescentBot();
 			Random rnd = new Random( 0x9E3779B97F4A7C15L * ( used + 1 ) + seed.hashCode() );
+			boolean gearDone = false;
 			while (env.running()){
-				if (Dungeon.hero != null && Dungeon.hero.isAlive() && Dungeon.depth > checkpointDepth){
-					checkpointDepth = Dungeon.depth;
-					checkpoint = StateSnapshot.capture( env );
+				int turns = env.turnsTotal();
+				if (Dungeon.hero != null && Dungeon.hero.isAlive()
+						&& (Dungeon.depth != previousDepth || (turns != lastTurn && turns % 50 == 0))){
+					previousDepth = Dungeon.depth;
+					lastTurn = turns;
+					Entry added = consider( beam, env, bestScore );
+					if (added != null && added.score > bestScore){
+						bestScore = added.score;
+						maxDepth = Math.max( maxDepth, added.depth );
+						System.out.printf( "  checkpoint depth=%d turns=%d hp=%d/%d pos=%d score=%d%n",
+								added.depth, added.turns, added.hp, Dungeon.hero.HT, Dungeon.hero.pos, added.score );
+						System.out.flush();
+					}
 				}
 				int[] secondary = new int[ 1 ];
 				Action action = bot.act( env, secondary );
+				if (trace && Dungeon.depth == 15 && Dungeon.hero != null){
+					if (turns == 5164 && "true".equals( System.getenv( "SPD_DEBUG_MAP" ) )){
+						for (int y = 12; y < 40; y++){
+							StringBuilder row = new StringBuilder();
+							for (int x = 0; x < Dungeon.level.width(); x++){
+								int c = x + y * Dungeon.level.width();
+								Char ch = com.shatteredpixel.shatteredpixeldungeon.actors.Actor.findChar( c );
+								char tile = !Dungeon.level.passable[ c ] ? '#' : Dungeon.level.solid[ c ] ? 'S' : Dungeon.level.water[ c ] ? '~' : '.';
+								if (ch == Dungeon.hero) tile = '@';
+								else if (ch instanceof DM300) tile = 'D';
+								else if (ch instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Pylon) tile = 'P';
+								row.append( tile );
+							}
+							System.out.println( "MAP " + y + " " + row );
+						}
+						System.out.flush();
+					}
+					if (!gearDone){
+						gearDone = true;
+						Hero h = Dungeon.hero;
+						StringBuilder g = new StringBuilder();
+						com.shatteredpixel.shatteredpixeldungeon.items.Item[] worn = new com.shatteredpixel.shatteredpixeldungeon.items.Item[]{ h.belongings.weapon(), h.belongings.armor(), h.belongings.ring(), h.belongings.misc(), h.belongings.artifact() };
+						for (com.shatteredpixel.shatteredpixeldungeon.items.Item w : worn) if (w != null) g.append( w.getClass().getSimpleName()).append( '+').append( w.level()).append( ' ' );
+						System.out.println( "GEAR " + g + "str=" + h.STR + "atk=" + h.attackSkill( null ) + "def=" + h.defenseSkill( null ));
+					}
+					StringBuilder sb = new StringBuilder();
+					for (Mob m : Dungeon.level.mobs){
+						if (m instanceof DM300 || m instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Pylon){
+							sb.append( m.getClass().getSimpleName()).append( '@').append( m.pos ).append( ':' )
+									.append( m.HP ).append( '/' ).append( m.HT ).append( ':' ).append( m.state );
+							if (m instanceof DM300) sb.append( ((DM300) m).isSupercharged() ? ":SC" : "" );
+							sb.append( ' ' );
+						}
+					}
+					String slotInfo = "";
+					if (action == Action.USE){
+						com.shatteredpixel.shatteredpixeldungeon.items.Item it = env.mapper().slot( secondary[ 0 ] );
+						slotInfo = " slot=" + secondary[ 0 ] + " item=" + (it == null ? "null" : it.getClass().getSimpleName() + "+" + it.level());
+					}
+					if (env.mode() == EnvMode.TARGETING){
+						int tc = env.mapper().targetCell( secondary[ 0 ] );
+						Mob tm = Dungeon.level.findMob( tc );
+						slotInfo += " targetCell=" + tc + " targetMob=" + (tm == null ? "null" : tm.getClass().getSimpleName() + "@" + tm.pos + ":" + tm.alignment + ":" + tm.state.getClass().getSimpleName());
+					}
+					System.out.printf( "T%d used=%d mode=%s turn=%d hp=%d/%d pos=%d act=%s%s %s%n", 0, used, env.mode(), turns,
+							Dungeon.hero.HP, Dungeon.hero.HT, Dungeon.hero.pos, action, slotInfo, sb );
+					StringBuilder inv = new StringBuilder();
+					float[] sm = new float[ 64 ];
+					env.mapper().slotMask( sm );
+					for (int s = 0; s < sm.length; s++){
+						if (sm[ s ] < 0.5f) continue;
+						com.shatteredpixel.shatteredpixeldungeon.items.Item it = env.mapper().slot( s );
+						if (it != null) inv.append( it.getClass().getSimpleName()).append( ' ' );
+					}
+					System.out.println( "INV " + inv );
+					System.out.flush();
+				}
 				if (env.mode() == EnvMode.WORLD && Dungeon.hero != null
 						&& rnd.nextFloat() < epsilon){
 					Action random = Dungeon.hero.visibleEnemies() == 0
@@ -72,22 +188,91 @@ public final class RetryDiag {
 						hero, seed, used + 1, Statistics.deepestFloor, ( System.nanoTime() - start ) / 1e9 );
 				return;
 			}
-			used++;
-			if (attempts <= 30 || used % 200 == 0){
-				System.out.printf( "  attempt %d depth=%d turns=%d reason=%s hp=%s/%s pos=%s%n",
-						used, Statistics.deepestFloor, env.turnsTotal(), env.endReason(),
+			if (attempts <= 30 || ( used + 1 ) % 200 == 0){
+				System.out.printf( "  attempt %d depth=%d turns=%d reason=%s hp=%s/%s pos=%s beam=%d%n",
+						used + 1, Statistics.deepestFloor, env.turnsTotal(), env.endReason(),
 						Dungeon.hero == null ? "?" : Dungeon.hero.HP,
 						Dungeon.hero == null ? "?" : Dungeon.hero.HT,
-						Dungeon.hero == null ? "?" : Dungeon.hero.pos );
+						Dungeon.hero == null ? "?" : Dungeon.hero.pos, beam.size());
 				System.out.flush();
 			}
-			if (used >= attempts){
-				System.out.printf( "[WARN] retry %s %s failed %d attempts maxDepth=%d in %.1f s%n",
-						hero, seed, attempts, maxDepth, ( System.nanoTime() - start ) / 1e9 );
-				return;
-			}
-			checkpoint.restore( env );
 		}
+		System.out.printf( "[WARN] retry %s %s failed %d attempts maxDepth=%d in %.1f s%n",
+				hero, seed, attempts, maxDepth, ( System.nanoTime() - start ) / 1e9 );
+	}
+
+	private static Entry consider( List<Entry> beam, SPDEnv env, int bestScore ){
+		Hero hero = Dungeon.hero;
+		if (hero == null || !hero.isAlive() || Dungeon.level == null) return null;
+		boolean poisoned = hero.buff( com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Poison.class ) != null
+				|| hero.buff( com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bleeding.class ) != null
+				|| hero.buff( com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Ooze.class ) != null;
+		if (hero.HP * 5 <= hero.HT || (hero.HP * 2 <= hero.HT && (poisoned || hero.isStarving()))){
+			boolean rescue = false;
+			for (Item it : hero.belongings.backpack.items){
+				if (it instanceof PotionOfHealing) rescue = true;
+			}
+			if (!rescue) return null;
+		}
+		int boss = 0;
+		for (Mob mob : Dungeon.level.mobs){
+			if (mob.isAlive() && mob.hasProperty( Char.Property.BOSS )){
+				boss = Math.max( boss, (mob.HT - mob.HP) * 1000 / Math.max( 1, mob.HT ));
+			}
+		}
+		int visited = 0;
+		if (Dungeon.level.visited != null){
+			for (boolean cell : Dungeon.level.visited) if (cell) visited++;
+		}
+		int resources = 0;
+		for (Item it : hero.belongings.backpack.items){
+			if (it instanceof PotionOfHealing) resources += 120000;
+			else if (it instanceof ScrollOfUpgrade) resources += 80000;
+			else if (it instanceof StoneOfBlink) resources += 100000;
+			else if (it instanceof PotionOfInvisibility) resources += 70000;
+			else if (it instanceof PotionOfHaste) resources += 70000;
+			else if (it instanceof PotionOfPurity) resources += 30000;
+			else if (it instanceof PotionOfParalyticGas) resources += 30000;
+			else if (it instanceof PotionOfShielding) resources += 50000;
+			else if (it instanceof PotionOfEarthenArmor) resources += 50000;
+			else if (it instanceof Food) resources += 15000;
+			else if (it instanceof Wand) resources += 10000 + Math.max( 0, ((Wand) it).curCharges ) * 5000;
+			else if (it instanceof Potion || it instanceof Scroll) resources += 5000;
+		}
+		if (hero.belongings.weapon() != null) resources += hero.belongings.weapon().level() * 20000;
+		if (hero.belongings.armor() != null) resources += hero.belongings.armor().level() * 20000;
+		if (hero.belongings.ring() != null) resources += 20000 + hero.belongings.ring().level() * 10000;
+		if (hero.belongings.misc() != null) resources += 20000 + hero.belongings.misc().level() * 10000;
+		if (hero.belongings.artifact() != null) resources += 30000 + hero.belongings.artifact().level() * 10000;
+		int score = Dungeon.depth * 10000000 + hero.HP * 10000 / Math.max( 1, hero.HT ) * 10
+				+ boss * 100 + Math.min( visited, 2000 ) * 5 + resources;
+		Entry candidate = new Entry( StateSnapshot.capture( env ), score, Dungeon.depth, hero.HP, env.turnsTotal());
+		Entry worstSame = null;
+		int same = 0;
+		for (Entry e : beam){
+			if (e.depth == candidate.depth && (worstSame == null || e.score < worstSame.score)) worstSame = e;
+			if (e.depth == candidate.depth) same++;
+		}
+		if (same >= 12){
+			if (score > worstSame.score){
+				beam.remove( worstSame );
+				beam.add( candidate );
+				return candidate;
+			}
+			return null;
+		}
+		if (beam.size() < BEAM){
+			beam.add( candidate );
+			return candidate;
+		}
+		Entry worst = beam.get( 0 );
+		for (Entry e : beam) if (e.score < worst.score) worst = e;
+		if (score > worst.score){
+			beam.remove( worst );
+			beam.add( candidate );
+			return candidate;
+		}
+		return null;
 	}
 
 	private static Action randomCombat( SPDEnv env, Random rnd ){

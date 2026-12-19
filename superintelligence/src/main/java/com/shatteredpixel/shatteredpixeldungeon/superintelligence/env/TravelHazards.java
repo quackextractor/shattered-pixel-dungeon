@@ -2,6 +2,7 @@ package com.shatteredpixel.shatteredpixeldungeon.superintelligence.env;
 
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Piranha;
+import com.shatteredpixel.shatteredpixeldungeon.levels.CavesBossLevel.PylonEnergy;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.Room;
@@ -37,6 +38,12 @@ final class TravelHazards {
 			System.arraycopy( piranhaWater, 0, out, 0, out.length );
 		}
 		floodPiranhaWater( level, out );
+		for (com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob blob : level.blobs.values()){
+			if (!(blob instanceof PylonEnergy) || blob.volume <= 0) continue;
+			for (int c = 0; c < out.length; c++){
+				if (level.water[ c ] || blob.cur[ c ] > 0) out[ c ] = true;
+			}
+		}
 		if (level instanceof RegularLevel){
 			for (Room room : ((RegularLevel) level).rooms()){
 				if (ROOMS.contains( room.getClass() ) && seenInside( level, room )) mark( level, room, out );
