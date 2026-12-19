@@ -40,8 +40,8 @@ public final class Tactics {
 	private static final int DOOR_REACH = 4;
 	private static final int DOOR_WAIT = 4;
 	private static final int ENGAGE_RANGE = 6;
-	private static final int CHARGE_REACH = 2;
-	private static final int CHARGE_LINE = Ballistica.STOP_TARGET | Ballistica.STOP_SOLID | Ballistica.IGNORE_SOFT_SOLID;
+	static final int CHARGE_REACH = 2;
+	static final int CHARGE_LINE = Ballistica.STOP_TARGET | Ballistica.STOP_SOLID | Ballistica.IGNORE_SOFT_SOLID;
 	private static final int LURE_STEPS = 12;
 	private static final int UNCORNER_STEPS = 8;
 	private static final int DOUSE_REACH = 8;
@@ -196,7 +196,8 @@ public final class Tactics {
 	}
 
 	static boolean leftAlone( Mob mob ){
-		if (mob instanceof Piranha) return !Dungeon.level.water[ Dungeon.hero.pos ];
+		if (mob instanceof Piranha) return !Dungeon.level.water[ Dungeon.hero.pos ]
+				&& !Dungeon.level.adjacent( mob.pos, Dungeon.hero.pos );
 		return Travel.peaceful( mob );
 	}
 
@@ -260,7 +261,7 @@ public final class Tactics {
 		return found;
 	}
 
-	private static boolean[] walkable( Level level ){
+	static boolean[] walkable( Level level ){
 		boolean[] walk = Travel.passThrough( level );
 		for (Mob mob : level.mobs) walk[ mob.pos ] = false;
 		TenguArena.closeDartTraps( level, walk );
@@ -344,77 +345,22 @@ public final class Tactics {
 		return null;
 	}
 
-	private static Action dryStepAway( float[] mask, Hero hero, Level level, int from ){
-		boolean[] walk = walkable( level );
-		int here = level.distance( hero.pos, from );
-		for (int d : PathFinder.NEIGHBOURS8){
-			int cell = hero.pos + d;
-			if (cell < 0 || cell >= level.length() || !walk[ cell ] || level.water[ cell ]) continue;
-			if (level.distance( cell, from ) > here) return DescentBot.toward( mask, hero.pos, cell );
-		}
-		return null;
-	}
-
-	private static boolean inChargeReach( Level level, int goo, int cell ){
-		return level.distance( cell, goo ) <= CHARGE_REACH && new Ballistica( goo, cell, CHARGE_LINE ).collisionPos == cell
-				&& new Ballistica( cell, goo, CHARGE_LINE ).collisionPos == goo;
-	}
-
-	private static int openness( Level level, boolean[] walk, int cell ){
-		int open = 0, width = level.width();
-		for (int dy = -2; dy <= 2; dy++){
-			for (int dx = -2; dx <= 2; dx++){
-				int c = cell + dx + dy * width;
-				if (c >= 0 && c < walk.length && walk[ c ]) open++;
-			}
-		}
-		return open;
-	}
-
-	private static Action toOpenGround( float[] mask, Hero hero, Level level ){
-		boolean[] walk = walkable( level );
-		int best = -1, bestOpen = openness( level, walk, hero.pos );
-		for (int d : PathFinder.NEIGHBOURS8){
-			int cell = hero.pos + d;
-			if (cell < 0 || cell >= walk.length || !walk[ cell ]) continue;
-			int open = openness( level, walk, cell );
-			if (open > bestOpen){
-				bestOpen = open;
-				best = cell;
-			}
-		}
-		return best < 0 ? null : DescentBot.toward( mask, hero.pos, best );
-	}
-
-	private static int shelter( Hero hero, Level level, Goo goo, int moves ){
-		boolean[] walk = walkable( level );
-		PathFinder.buildDistanceMap( hero.pos, walk, moves );
-		int[] steps = PathFinder.distance.clone();
-		int best = -1;
-		for (int c = 0; c < level.length(); c++){
-			if (c == hero.pos || steps[ c ] > moves || inChargeReach( level, goo.pos, c )) continue;
-			if (best < 0 || steps[ c ] < steps[ best ]
-					|| (steps[ c ] == steps[ best ] && level.distance( c, goo.pos ) > level.distance( best, goo.pos ))) best = c;
-		}
-		return best;
-	}
-
 	private Action fightGoo( float[] mask, Hero hero, Level level, Goo goo ){
 		if (hero.rooted) return null;
 		int range = level.distance( hero.pos, goo.pos );
 		if (goo.pumpedUp() > 0 && range <= CHARGE_REACH){
-			int safe = shelter( hero, level, goo, goo.pumpedUp() >= 2 ? 1 : 2 );
+			int safe = GooFight.shelter( hero, level, goo, goo.pumpedUp() >= 2 ? 1 : 2 );
 			return safe < 0 ? null : stepTo( mask, safe );
 		}
-		if (range == 1 && uncorners < UNCORNER_STEPS && shelter( hero, level, goo, 2 ) < 0){
-			Action open = toOpenGround( mask, hero, level );
+		if (range == 1 && uncorners < UNCORNER_STEPS && GooFight.shelter( hero, level, goo, 2 ) < 0){
+			Action open = GooFight.toOpenGround( mask, hero, level );
 			if (open != null){
 				uncorners++;
 				return open;
 			}
 		}
 		if (level.water[ goo.pos ] && goo.HP < goo.HT && range <= 2 && lures < LURE_STEPS){
-			Action lure = dryStepAway( mask, hero, level, goo.pos );
+			Action lure = GooFight.dryStepAway( mask, hero, level, goo.pos );
 			if (lure != null) lures++;
 			return lure;
 		}

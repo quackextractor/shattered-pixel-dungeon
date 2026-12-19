@@ -7,6 +7,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Burning;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Pylon;
@@ -15,6 +16,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogFist;
 import com.shatteredpixel.shatteredpixeldungeon.items.Amulet;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.TengusMask;
 import com.shatteredpixel.shatteredpixeldungeon.items.Waterskin;
 import com.shatteredpixel.shatteredpixeldungeon.items.bags.Bag;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
@@ -244,6 +246,7 @@ public final class DescentBot {
 		tacticStep = tactic;
 		if (tactic != null) return tactic;
 		if (ClassKit.staffBlowTarget( hero ) != null && ranged >= 0 && legal( mask, Action.USE )) return useAt( ranged );
+		if (ranged >= 0 && shootable() == null && adjacentWandTarget() != null && legal( mask, Action.USE )) return useAt( ranged );
 		tacticStep = attack( mask );
 		if (tacticStep == null && foeBeside() && legal( mask, Action.WAIT )) tacticStep = Action.WAIT;
 		if (tacticStep != null) return tacticStep;
@@ -287,7 +290,7 @@ public final class DescentBot {
 		}
 		Hunger heroHunger = hero.buff( Hunger.class );
 		boolean hungry = heroHunger != null && heroHunger.hunger() >= Hunger.HUNGRY;
-		boolean calm = !hurt && !hungry && noEnemies && legal( mask, Action.REST );
+		boolean calm = !hurt && !hero.isStarving() && noEnemies && legal( mask, Action.REST );
 		boolean fed = foodSlot( env ) >= 0;
 		tacticStep = shopping.step( mask );
 		if (tacticStep == null) tacticStep = Tactics.unlock( mask );
@@ -673,12 +676,16 @@ public final class DescentBot {
 
 	private Mob aimed(){
 		Mob far = shootable();
-		return far != null ? far : ClassKit.staffBlowTarget( Dungeon.hero );
+		if (far != null) return far;
+		Mob blow = ClassKit.staffBlowTarget( Dungeon.hero );
+		return blow != null ? blow : adjacentWandTarget();
 	}
 
 	private int rangedSlot( SPDEnv env ){
 		Mob far = shootable();
-		if (aimSeat( env, far != null ? far : ClassKit.staffBlowTarget( Dungeon.hero ) ) < 0) return -1;
+		Mob near = far == null ? adjacentWandTarget() : null;
+		Mob target = far != null ? far : (near != null ? near : ClassKit.staffBlowTarget( Dungeon.hero ));
+		if (aimSeat( env, target ) < 0) return -1;
 		float[] mask = env.slotMask();
 		java.util.ArrayList<Item> slots = env.mapper().slots();
 		int n = Math.min( mask.length, slots.size() );
@@ -690,12 +697,34 @@ public final class DescentBot {
 				if (imbued != null && imbued.curCharges > 0) return i;
 				continue;
 			}
-			if (far == null) continue;
-			if (item instanceof SpiritBow || item instanceof MissileWeapon || ClassKit.usefulSpell( item, Dungeon.hero )
-					|| ClassKit.lunges( item, Dungeon.hero, shootable() )) return i;
+			if (far == null && near == null) continue;
+			if (far != null && (item instanceof SpiritBow || item instanceof MissileWeapon || ClassKit.usefulSpell( item, Dungeon.hero )
+					|| ClassKit.lunges( item, Dungeon.hero, shootable() ))) return i;
 			if (item instanceof Wand && ((Wand) item).curCharges > 0) return i;
 		}
 		return -1;
+	}
+
+	private Mob adjacentWandTarget(){
+		Hero hero = Dungeon.hero;
+		Mob best = null;
+		int count = hero.visibleEnemies();
+		for (int i = 0; i < count; i++){
+			Mob mob = hero.visibleEnemy( i );
+			if (!mob.isAlive() || !Dungeon.level.adjacent( hero.pos, mob.pos ) || futile( mob )) continue;
+			if (Travel.peaceful( mob ) || Tactics.leftAlone( mob ) || Tactics.invulnerable( mob )) continue;
+			if (mob.state == mob.SLEEPING || mob.state == mob.WANDERING) continue;
+			if (mob instanceof DM300 && ((DM300) mob).isSupercharged()) continue;
+			if (Tactics.guardian( mob ) != null) continue;
+			if (new Ballistica( hero.pos, mob.pos, Ballistica.PROJECTILE ).collisionPos != mob.pos) continue;
+			if (!preferWand( hero, mob )) continue;
+			if (best == null || mob.HP < best.HP) best = mob;
+		}
+		return best;
+	}
+
+	private static boolean preferWand( Hero hero, Mob mob ){
+		return hero.HP * 2 <= hero.HT || hero.attackSkill( mob ) < mob.defenseSkill( hero );
 	}
 
 	private Mob shootable(){
@@ -729,6 +758,7 @@ public final class DescentBot {
 			if (item instanceof Scroll && !(item instanceof ScrollOfRemoveCurse) && scrollBlocked( hero )) continue;
 			if (item instanceof ScrollOfIdentify && ((Scroll) item).isKnown() && holdsUnknownPotion()) return i;
 			if (tried.contains( item )) continue;
+			if (item instanceof TengusMask && hero.subClass == HeroSubClass.NONE) return i;
 			if (item instanceof PotionOfStrength && item.isIdentified()) return i;
 			if (item instanceof ScrollOfRemoveCurse && hasCursedEquipped( hero )) return i;
 			if (item instanceof ScrollOfUpgrade || (item instanceof Scroll && !((Scroll) item).isKnown())) return i;
