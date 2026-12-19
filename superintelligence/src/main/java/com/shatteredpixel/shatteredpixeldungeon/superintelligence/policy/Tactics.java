@@ -367,26 +367,6 @@ public final class Tactics {
 		return null;
 	}
 
-	private static Action leavePiranha( float[] mask, Hero hero, Level level ){
-		if (level.water[ hero.pos ]) return null;
-		boolean beside = false;
-		for (Mob mob : level.mobs){
-			if (mob instanceof Piranha && mob.isAlive() && level.adjacent( mob.pos, hero.pos )) beside = true;
-		}
-		if (!beside) return null;
-		boolean[] walk = walkable( level );
-		for (int d : PathFinder.NEIGHBOURS8){
-			int cell = hero.pos + d;
-			if (cell < 0 || cell >= level.length() || !walk[ cell ] || level.water[ cell ]) continue;
-			boolean safe = true;
-			for (Mob mob : level.mobs){
-				if (mob instanceof Piranha && mob.isAlive() && level.adjacent( mob.pos, cell )) safe = false;
-			}
-			if (safe) return DescentBot.toward( mask, hero.pos, cell );
-		}
-		return null;
-	}
-
 	public Action act( float[] mask, boolean canShoot ){
 		Hero hero = Dungeon.hero;
 		Level level = Dungeon.level;
@@ -394,7 +374,7 @@ public final class Tactics {
 			reset();
 			danceLevel = level;
 		}
-		Action leave = leavePiranha( mask, hero, level );
+		Action leave = Positioning.leavePiranha( mask, hero, level );
 		if (leave != null) return leave;
 		Action pause = TenguArena.leavePause( mask );
 		if (pause != null) return pause;

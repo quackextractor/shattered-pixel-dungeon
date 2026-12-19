@@ -3,8 +3,11 @@ package com.shatteredpixel.shatteredpixeldungeon.superintelligence.policy;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bleeding;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Burning;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Ooze;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Poison;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
@@ -222,7 +225,7 @@ public final class DescentBot {
 		lastHp = hero.HP;
 		int heal = needsHeal() ? healSlot( env ) : -1;
 		if (heal >= 0 && legal( mask, Action.USE )) return useAt( heal );
-		if (hero.buff( Burning.class ) != null && !Dungeon.level.water[ hero.pos ]){
+		if ((hero.buff( Burning.class ) != null || hero.buff( Ooze.class ) != null) && !Dungeon.level.water[ hero.pos ]){
 			tacticStep = Tactics.toWater( mask );
 			if (tacticStep != null) return tacticStep;
 		}
@@ -604,6 +607,8 @@ public final class DescentBot {
 
 	private static boolean needsHeal(){
 		Hero hero = Dungeon.hero;
+		boolean afflicted = hero.buff( Bleeding.class ) != null || hero.buff( Poison.class ) != null;
+		if (afflicted && hero.HP * 5 <= hero.HT * 3) return true;
 		int count = hero.visibleEnemies();
 		boolean threatened = false;
 		for (int i = 0; i < count; i++){
@@ -630,7 +635,7 @@ public final class DescentBot {
 			if (unknownPotion( item ) && unknown < 0) unknown = i;
 		}
 		if (fallback >= 0) return fallback;
-		if (!dying()) return -1;
+		if (bossHunting() || !dying()) return -1;
 		return foeBeside() ? unknown : -1;
 	}
 
