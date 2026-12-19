@@ -88,8 +88,8 @@ public final class Travel {
 
 	private static int freshStep( Action action, boolean commit ){
 		int target = target( action, commit );
-		if (action == Action.TRAVEL_ITEM && target == Dungeon.hero.pos) return target;
-		if (target < 0 || target == Dungeon.hero.pos) return -1;
+		if (target == Dungeon.hero.pos) return action == Action.TRAVEL_ITEM || action == Action.TRAVEL_STAIRS ? target : -1;
+		if (target < 0) return -1;
 		boolean[] base = cachedWalkable( Dungeon.level );
 		int exit = rules >= 2 ? wayOut( base ) : -1;
 		if (exit >= 0) target = exit;
@@ -160,7 +160,7 @@ public final class Travel {
 			if (rules >= 4 && (heap.type == Heap.Type.SKELETON || heap.type == Heap.Type.TOMB)) walk[ heap.pos ] = false;
 		}
 		for (Mob mob : level.mobs){
-			if (level.heroFOV[ mob.pos ] && (mob instanceof NPC || (rules >= 1 && peaceful( mob )))) walk[ mob.pos ] = false;
+			if (mob instanceof NPC || peaceful( mob )) walk[ mob.pos ] = false;
 		}
 		for (int c = 0; c < walk.length; c++){
 			if (level.map[ c ] == Terrain.ALCHEMY) walk[ c ] = false;
@@ -259,9 +259,15 @@ public final class Travel {
 		return walk;
 	}
 
+	public static boolean[] hazards( Level level ){
+		return TravelHazards.cells( level );
+	}
+
 	private static void walkable( Level level, boolean[] walk, boolean[] hazard ){
 		for (int c = 0; c < walk.length; c++){
 			walk[ c ] = level.passable[ c ] && known( level, c ) && !level.avoid[ c ];
+			Trap trap = level.traps.get( c );
+			if (trap != null && trap.visible && trap.active) walk[ c ] = false;
 		}
 		for (int ti = 0; ti < level.transitions.size(); ti++){
 			LevelTransition t = level.transitions.get( ti );
