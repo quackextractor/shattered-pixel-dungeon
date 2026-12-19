@@ -1222,7 +1222,7 @@ public synchronized void update() {
 	}
 
 	public static void addSprite( Mob mob ) {
-		scene.addMobSprite( mob );
+		if (scene != null) scene.addMobSprite( mob );
 	}
 	
 	public static void add( Mob mob, float delay ) {

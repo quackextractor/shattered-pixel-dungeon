@@ -662,16 +662,16 @@ public class DwarfKing extends Mob {
 			if (delay <= 0){
 
 				if (summon == DKGolem.class){
-					particles.burst(SparkParticle.FACTORY, 10);
+					if (particles != null) particles.burst(SparkParticle.FACTORY, 10);
 					Sample.INSTANCE.play(Assets.Sounds.CHARGEUP);
 				} else if (summon == DKWarlock.class){
-					particles.burst(ShadowParticle.CURSE, 10);
+					if (particles != null) particles.burst(ShadowParticle.CURSE, 10);
 					Sample.INSTANCE.play(Assets.Sounds.CURSED);
 				} else if (summon == DKMonk.class){
-					particles.burst(ElmoParticle.FACTORY, 10);
+					if (particles != null) particles.burst(ElmoParticle.FACTORY, 10);
 					Sample.INSTANCE.play(Assets.Sounds.BURNING);
 				} else {
-					particles.burst(Speck.factory(Speck.BONE), 10);
+					if (particles != null) particles.burst(Speck.factory(Speck.BONE), 10);
 					Sample.INSTANCE.play(Assets.Sounds.BONES);
 				}
 				particles = null;

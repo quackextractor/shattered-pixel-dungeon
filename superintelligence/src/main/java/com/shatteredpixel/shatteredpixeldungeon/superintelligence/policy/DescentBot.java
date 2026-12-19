@@ -40,9 +40,11 @@ import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfIdentify;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfRemoveCurse;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfUpgrade;
 import com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfBlink;
+import com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfEnchantment;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfBlastWave;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.SpiritBow;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.MissileWeapon;
@@ -257,6 +259,10 @@ public final class DescentBot {
 		if ((hero.buff( Burning.class ) != null || hero.buff( Ooze.class ) != null) && !Dungeon.level.water[ hero.pos ]){
 			tacticStep = Tactics.toWater( mask );
 			if (tacticStep != null) return tacticStep;
+		}
+		if (legal( mask, Action.USE ) && !foeBeside()){
+			int stone = enchantStoneSlot( env );
+			if (stone >= 0) return useAt( stone );
 		}
 		if (bossHunting()){
 			int weapon = Tactics.bossWeaponSlot( env );
@@ -854,8 +860,9 @@ public final class DescentBot {
 
 	private static boolean preferWand( Hero hero, Mob mob ){
 		if (mob instanceof DM300 && ((DM300) mob).isSupercharged()) return true;
+		if (mob.hasProperty( Char.Property.BOSS )) return false;
 		if (hero.attackSkill( mob ) < mob.defenseSkill( hero )) return true;
-		return !mob.hasProperty( Char.Property.BOSS ) && hero.HP * 2 <= hero.HT;
+		return hero.HP * 2 <= hero.HT;
 	}
 
 	private static boolean hasBlastWave( Hero hero ){
@@ -897,6 +904,7 @@ public final class DescentBot {
 			if (item instanceof ScrollOfIdentify && ((Scroll) item).isKnown() && holdsUnknownPotion()) return i;
 			if (tried.contains( item )) continue;
 			if (item instanceof TengusMask && hero.subClass == HeroSubClass.NONE) return i;
+			if (item instanceof StoneOfEnchantment && enchantTarget( hero ) != null) return i;
 			if (item instanceof PotionOfStrength && item.isIdentified()) return i;
 			if (item instanceof ScrollOfRemoveCurse && hasCursedEquipped( hero )) return i;
 			if (item instanceof ScrollOfUpgrade || (item instanceof Scroll && !((Scroll) item).isKnown())) return i;
@@ -920,6 +928,15 @@ public final class DescentBot {
 		int diff = weapon.STRReq() - hero.STR();
 		double accuracy = diff > 0 ? 1.0 / Math.pow( 1.5, diff ) : 1.0;
 		return average / delay * accuracy;
+	}
+
+	private static Item enchantTarget( Hero hero ){
+		Item weapon = hero.belongings.weapon();
+		if (weapon instanceof Weapon && ((Weapon) weapon).enchantment == null
+				&& !(weapon.cursedKnown && weapon.cursed)) return weapon;
+		Armor armor = hero.belongings.armor();
+		if (armor != null && armor.glyph == null && !(armor.cursedKnown && armor.cursed)) return armor;
+		return null;
 	}
 
 	private static boolean scrollBlocked( Hero hero ){
@@ -1012,6 +1029,11 @@ public final class DescentBot {
 		Hero hero = Dungeon.hero;
 		java.util.ArrayList<Item> slots = env.mapper().slots();
 		int n = Math.min( mask.length, slots.size() );
+		if (activeItem instanceof StoneOfEnchantment){
+			Item want = enchantTarget( hero );
+			int slot = slotOfItem( env, want );
+			if (slot >= 0) return slot;
+		}
 		if (activeItem instanceof ScrollOfRemoveCurse){
 			Item worn = hero.belongings.armor();
 			int cursed = slotOfItem( env, worn );
@@ -1049,6 +1071,17 @@ public final class DescentBot {
 			}
 		}
 		return first;
+	}
+
+	private static int enchantStoneSlot( SPDEnv env ){
+		if (enchantTarget( Dungeon.hero ) == null) return -1;
+		float[] mask = env.slotMask();
+		java.util.ArrayList<Item> slots = env.mapper().slots();
+		int n = Math.min( mask.length, slots.size() );
+		for (int i = 0; i < n; i++){
+			if (mask[ i ] > 0.5f && slots.get( i ) instanceof StoneOfEnchantment) return i;
+		}
+		return -1;
 	}
 
 	private static int hourglassSlot( SPDEnv env ){

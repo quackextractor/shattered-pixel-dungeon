@@ -21,6 +21,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfUpgrade;
 import com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfBlink;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.cli.Cli;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.cli.CliOptions;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Action;
@@ -112,7 +113,7 @@ public final class RetryDiag {
 				}
 				int[] secondary = new int[ 1 ];
 				Action action = bot.act( env, secondary );
-				if (trace && Dungeon.depth == 15 && Dungeon.hero != null){
+				if (trace && Dungeon.depth >= 15 && Dungeon.hero != null){
 					if (turns == 5164 && "true".equals( System.getenv( "SPD_DEBUG_MAP" ) )){
 						for (int y = 12; y < 40; y++){
 							StringBuilder row = new StringBuilder();
@@ -139,10 +140,14 @@ public final class RetryDiag {
 					}
 					StringBuilder sb = new StringBuilder();
 					for (Mob m : Dungeon.level.mobs){
-						if (m instanceof DM300 || m instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Pylon){
+						if (m instanceof DM300 || m instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Pylon
+								|| m instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DwarfKing
+								|| m.getClass().getSimpleName().startsWith( "DK" )){
 							sb.append( m.getClass().getSimpleName()).append( '@').append( m.pos ).append( ':' )
 									.append( m.HP ).append( '/' ).append( m.HT ).append( ':' ).append( m.state );
 							if (m instanceof DM300) sb.append( ((DM300) m).isSupercharged() ? ":SC" : "" );
+							if (m instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DwarfKing)
+								sb.append( ":sh=" ).append( m.shielding());
 							sb.append( ' ' );
 						}
 					}
@@ -225,25 +230,38 @@ public final class RetryDiag {
 			for (boolean cell : Dungeon.level.visited) if (cell) visited++;
 		}
 		int resources = 0;
+		boolean purity = false;
+		boolean para = false;
 		for (Item it : hero.belongings.backpack.items){
-			if (it instanceof PotionOfHealing) resources += 120000;
-			else if (it instanceof ScrollOfUpgrade) resources += 80000;
+			if (it instanceof PotionOfPurity) purity = true;
+			if (it instanceof PotionOfParalyticGas) para = true;
+		}
+		for (Item it : hero.belongings.backpack.items){
+			if (it instanceof PotionOfHealing) resources += 150000;
+			else if (it instanceof ScrollOfUpgrade) resources += 100000;
 			else if (it instanceof StoneOfBlink) resources += 100000;
 			else if (it instanceof PotionOfInvisibility) resources += 70000;
 			else if (it instanceof PotionOfHaste) resources += 70000;
-			else if (it instanceof PotionOfPurity) resources += 30000;
-			else if (it instanceof PotionOfParalyticGas) resources += 30000;
+			else if (it instanceof PotionOfPurity) resources += purity && para ? 250000 : 30000;
+			else if (it instanceof PotionOfParalyticGas) resources += purity && para ? 250000 : 30000;
 			else if (it instanceof PotionOfShielding) resources += 50000;
 			else if (it instanceof PotionOfEarthenArmor) resources += 50000;
 			else if (it instanceof Food) resources += 15000;
 			else if (it instanceof Wand) resources += 10000 + Math.max( 0, ((Wand) it).curCharges ) * 5000;
 			else if (it instanceof Potion || it instanceof Scroll) resources += 5000;
 		}
-		if (hero.belongings.weapon() != null) resources += hero.belongings.weapon().level() * 20000;
-		if (hero.belongings.armor() != null) resources += hero.belongings.armor().level() * 20000;
+		if (hero.belongings.weapon() != null){
+			resources += hero.belongings.weapon().level() * 30000;
+			if (hero.belongings.weapon() instanceof MeleeWeapon) resources += ((MeleeWeapon) hero.belongings.weapon()).tier * 60000;
+		}
+		if (hero.belongings.armor() != null){
+			resources += hero.belongings.armor().level() * 30000;
+			resources += hero.belongings.armor().tier * 40000;
+		}
 		if (hero.belongings.ring() != null) resources += 20000 + hero.belongings.ring().level() * 10000;
 		if (hero.belongings.misc() != null) resources += 20000 + hero.belongings.misc().level() * 10000;
 		if (hero.belongings.artifact() != null) resources += 30000 + hero.belongings.artifact().level() * 10000;
+		resources += hero.lvl * 30000 + hero.HT * 500;
 		int score = Dungeon.depth * 10000000 + hero.HP * 10000 / Math.max( 1, hero.HT ) * 10
 				+ boss * 100 + Math.min( visited, 2000 ) * 5 + resources;
 		Entry candidate = new Entry( StateSnapshot.capture( env ), score, Dungeon.depth, hero.HP, env.turnsTotal());

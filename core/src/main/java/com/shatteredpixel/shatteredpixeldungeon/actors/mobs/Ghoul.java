@@ -292,8 +292,10 @@ public class Ghoul extends Mob {
 				ghoul.timeToNow();
 				Dungeon.level.mobs.add(ghoul);
 				Dungeon.level.occupyCell( ghoul );
-				ghoul.sprite.idle();
-				ghoul.sprite.showStatusWithIcon(CharSprite.POSITIVE, Integer.toString(Math.round(ghoul.HT/10f)), FloatingText.HEALING);
+				if (ghoul.sprite != null){
+					ghoul.sprite.idle();
+					ghoul.sprite.showStatusWithIcon(CharSprite.POSITIVE, Integer.toString(Math.round(ghoul.HT/10f)), FloatingText.HEALING);
+				}
 				if (ghoul.enemy != null && ghoul.enemy.alignment == ghoul.alignment){
 					ghoul.enemy = null; //reset enemy
 				}
@@ -320,7 +322,7 @@ public class Ghoul extends Mob {
 		public void fx(boolean on) {
 			if (on && ghoul != null && ghoul.sprite == null){
 				GameScene.addSprite(ghoul);
-				((GhoulSprite)ghoul.sprite).crumple();
+				if (ghoul.sprite != null) ((GhoulSprite)ghoul.sprite).crumple();
 			}
 		}
 
