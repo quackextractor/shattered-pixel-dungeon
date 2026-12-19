@@ -211,7 +211,6 @@ public final class Tactics {
 	static boolean invulnerable( Mob mob ){
 		if (mob instanceof Pylon) return mob.alignment != com.shatteredpixel.shatteredpixeldungeon.actors.Char.Alignment.ENEMY;
 		if (mob instanceof DM300) return ((DM300) mob).isSupercharged();
-		if (mob instanceof DwarfKing) return mob.isInvulnerable( null );
 		return (mob instanceof YogFist || mob instanceof YogDzewa) && mob.isInvulnerable( Dungeon.hero.getClass() );
 	}
 
