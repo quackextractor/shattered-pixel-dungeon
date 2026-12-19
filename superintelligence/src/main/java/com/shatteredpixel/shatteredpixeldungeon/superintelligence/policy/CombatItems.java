@@ -5,6 +5,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Haste;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.MirrorImage;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb;
 import com.shatteredpixel.shatteredpixeldungeon.items.bombs.Firebomb;
@@ -152,7 +153,7 @@ final class CombatItems {
 			if (item instanceof ScrollOfTeleportation){
 				if (!Dungeon.bossLevel() && ((crush( hero) && adjacent > 0) || (critical && threats >= 2))) return i;
 			} else if (item instanceof ScrollOfMirrorImage){
-				if (hurt && threats >= 2 && adjacent > 0) return i;
+				if ((hurt && threats >= 2 && adjacent > 0) || (boss && adjacent > 0 && !hasMirrorImage())) return i;
 			} else if (item instanceof ScrollOfTerror){
 				if ((threats >= 2 && adjacent > 0) || (critical && threats > 0)) return i;
 			} else if (item instanceof ScrollOfLullaby){
@@ -181,6 +182,11 @@ final class CombatItems {
 			if (item instanceof ScrollOfMagicMapping && ((Scroll) item).isKnown()) return i;
 		}
 		return -1;
+	}
+
+	private static boolean hasMirrorImage(){
+		for (Mob mob : Dungeon.level.mobs) if (mob instanceof MirrorImage && mob.isAlive()) return true;
+		return false;
 	}
 
 	private static boolean crush( Hero hero ){

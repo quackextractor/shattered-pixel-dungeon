@@ -468,7 +468,10 @@ public final class DescentBot {
 				continue;
 			}
 			if (mob instanceof YogFist) return mob;
-			if (mob instanceof YogDzewa) boss = mob;
+			if (mob instanceof DM300 && ((DM300) mob).isSupercharged()) continue;
+			if (mob.hasProperty( Char.Property.BOSS ) && mob.state == mob.HUNTING){
+				if (boss == null || Dungeon.level.distance( hero.pos, mob.pos ) < Dungeon.level.distance( hero.pos, boss.pos )) boss = mob;
+			}
 		}
 		return boss != null ? boss : invulnerable;
 	}
@@ -550,7 +553,10 @@ public final class DescentBot {
 		int count = hero.visibleEnemies();
 		for (int i = 0; i < count; i++){
 			Mob mob = hero.visibleEnemy( i );
-			if (mob.isAlive() && mob.state == mob.HUNTING && Dungeon.level.distance( mob.pos, pos ) == 2) return true;
+			if (!mob.isAlive() || mob.state != mob.HUNTING) continue;
+			if (Tactics.leftAlone( mob ) || Tactics.invulnerable( mob )) continue;
+			if (mob.hasProperty( Char.Property.BOSS ) || Tactics.ranged( mob )) continue;
+			if (Dungeon.level.distance( mob.pos, pos ) == 2) return true;
 		}
 		return false;
 	}
@@ -620,8 +626,9 @@ public final class DescentBot {
 			if (item instanceof Waterskin && !((Waterskin) item).isEmpty()) fallback = i;
 			if (unknownPotion( item ) && unknown < 0) unknown = i;
 		}
+		if (fallback >= 0) return fallback;
 		if (!dying()) return -1;
-		return fallback >= 0 ? fallback : (foeBeside() ? unknown : -1);
+		return foeBeside() ? unknown : -1;
 	}
 
 	private int useSlot( SPDEnv env ){
@@ -699,6 +706,7 @@ public final class DescentBot {
 			Mob mob = hero.visibleEnemy( i );
 			int range = Dungeon.level.distance( hero.pos, mob.pos );
 			if (!mob.isAlive() || range < 2 || futile( mob ) || Travel.peaceful( mob )) continue;
+			if (Tactics.invulnerable( mob )) continue;
 			if (mob.state == mob.SLEEPING || mob.state == mob.WANDERING) continue;
 			if (mob instanceof DM300 && ((DM300) mob).isSupercharged()) continue;
 			if (Tactics.guardian( mob ) != null) continue;

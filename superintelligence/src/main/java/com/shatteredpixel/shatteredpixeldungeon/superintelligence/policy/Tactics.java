@@ -64,7 +64,7 @@ public final class Tactics {
 		waited = 0;
 	}
 
-	private static boolean ranged( Mob mob ){
+	static boolean ranged( Mob mob ){
 		return mob instanceof Shaman || mob instanceof GnollTrickster || mob instanceof DM100 || mob instanceof Eye
 				|| mob instanceof Warlock || mob instanceof Scorpio || mob instanceof Necromancer
 				|| mob instanceof Tengu;
@@ -126,7 +126,14 @@ public final class Tactics {
 			Mob other = hero.visibleEnemy( i );
 			if (other.isAlive() && other instanceof Necromancer) return other;
 		}
-		return null;
+		Mob nearest = null;
+		int best = Integer.MAX_VALUE;
+		for (Mob other : Dungeon.level.mobs){
+			if (!other.isAlive() || !(other instanceof Necromancer)) continue;
+			int d = Dungeon.level.distance( hero.pos, other.pos );
+			if (d < best){ best = d; nearest = other; }
+		}
+		return nearest;
 	}
 
 	private static boolean weaker( Mob a, Mob b ){
@@ -271,11 +278,13 @@ public final class Tactics {
 	}
 
 	private static Action approach( float[] mask, Level level, boolean[] walk, Mob target ){
+		PathFinder.buildDistanceMap( Dungeon.hero.pos, walk, 1000 );
 		int best = -1;
 		for (int d : PathFinder.NEIGHBOURS8){
 			int cell = target.pos + d;
 			if (cell < 0 || cell >= walk.length || !walk[ cell ] || Actor.findChar( cell ) != null) continue;
-			if (best < 0 || level.distance( Dungeon.hero.pos, cell ) < level.distance( Dungeon.hero.pos, best )) best = cell;
+			if (PathFinder.distance[ cell ] == Integer.MAX_VALUE) continue;
+			if (best < 0 || cell < best) best = cell;
 		}
 		if (best < 0 || best == Dungeon.hero.pos) return null;
 		int step = PathFinder.getStep( Dungeon.hero.pos, best, walk );
