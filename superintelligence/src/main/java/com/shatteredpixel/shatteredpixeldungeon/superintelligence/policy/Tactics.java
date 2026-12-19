@@ -137,7 +137,10 @@ public final class Tactics {
 	}
 
 	private static boolean weaker( Mob a, Mob b ){
-		return a.HP < b.HP || (a.HP == b.HP && a.pos < b.pos);
+		Hero hero = Dungeon.hero;
+		float costA = (float)a.HP * (hero.attackSkill( a ) + a.defenseSkill( hero )) / Math.max( 1, hero.attackSkill( a ) );
+		float costB = (float)b.HP * (hero.attackSkill( b ) + b.defenseSkill( hero )) / Math.max( 1, hero.attackSkill( b ) );
+		return costA < costB || (costA == costB && a.pos < b.pos);
 	}
 
 	private static Action direction( float[] mask, Mob target ){
@@ -410,7 +413,7 @@ public final class Tactics {
 			if (level.adjacent( hunter.pos, hero.pos )) adjacentHunters++;
 			if (hunter instanceof Swarm) swarm = true;
 		}
-		if (swarm && adjacentHunters < 2 && !isHall( level, hero.pos )){
+		if (swarm && !isHall( level, hero.pos ) && adjacentHunters < 2){
 			int hall = nearestHall( level, hero.pos );
 			Action step = hall < 0 ? null : stepTo( mask, hall );
 			if (step != null) return step;

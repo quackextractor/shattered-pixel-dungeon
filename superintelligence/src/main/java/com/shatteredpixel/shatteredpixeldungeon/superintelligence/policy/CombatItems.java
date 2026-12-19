@@ -2,7 +2,12 @@ package com.shatteredpixel.shatteredpixeldungeon.superintelligence.policy;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Barkskin;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Barrier;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.BlobImmunity;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Haste;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.MirrorImage;
@@ -15,13 +20,22 @@ import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfExperience;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfFrost;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHaste;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfInvisibility;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfLiquidFlame;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfParalyticGas;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfPurity;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfToxicGas;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfCleansing;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfEarthenArmor;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfShielding;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfLullaby;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfMagicMapping;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfMirrorImage;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfRage;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTeleportation;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTerror;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.ScrollOfPsionicBlast;
 import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.SPDEnv;
 
@@ -51,11 +65,13 @@ final class CombatItems {
 		for (int i = 0; i < n; i++){
 			Item item = slots.get( i );
 			if (mask[ i ] < 0.5f || item == null) continue;
+			boolean gas = item instanceof PotionOfParalyticGas || item instanceof PotionOfToxicGas;
 			int radius = explosion( item );
-			if (radius < 0) continue;
+			if (radius < 0 && !gas) continue;
 			boolean known = !(item instanceof Potion) || ((Potion) item).isKnown();
 			if (!known) continue;
-			Mob target = throwTarget( hero, item, radius );
+			if (gas && hero.buff( BlobImmunity.class ) == null) continue;
+			Mob target = throwTarget( hero, item, gas ? 0 : radius );
 			if (target == null) continue;
 			double score = throwScore( hero, item, target );
 			if (score > bestScore){
@@ -117,6 +133,9 @@ final class CombatItems {
 
 	private static boolean safePair( Hero hero, Mob mob, Item item, int radius ){
 		int distance = Dungeon.level.distance( hero.pos, mob.pos );
+		if (item instanceof PotionOfParalyticGas || item instanceof PotionOfToxicGas){
+			return hero.buff( BlobImmunity.class ) != null && distance >= 1;
+		}
 		if (item instanceof PotionOfLiquidFlame){
 			return distance >= 3 && chebyshev( hero.pos, mob.pos ) >= 2;
 		}
@@ -146,6 +165,12 @@ final class CombatItems {
 		float[] mask = env.slotMask();
 		ArrayList< Item > slots = env.mapper().slots();
 		int n = Math.min( mask.length, slots.size() );
+		boolean gas = false;
+		for (int i = 0; i < n; i++){
+			Item item = slots.get( i );
+			if (mask[ i ] < 0.5f || item == null) continue;
+			if ((item instanceof PotionOfParalyticGas || item instanceof PotionOfToxicGas) && ((Potion) item).isKnown()) gas = true;
+		}
 		for (int i = 0; i < n; i++){
 			Item item = slots.get( i );
 			if (mask[ i ] < 0.5f || item == null) continue;
@@ -158,13 +183,30 @@ final class CombatItems {
 				if ((threats >= 2 && adjacent > 0) || (critical && threats > 0)) return i;
 			} else if (item instanceof ScrollOfLullaby){
 				if (threats >= 2 && adjacent == 0) return i;
+			} else if (item instanceof ScrollOfRage){
+				if (threats >= 2 && adjacent > 0 && hero.HP * 2 <= hero.HT) return i;
+			} else if (item instanceof ScrollOfPsionicBlast){
+				double self = hero.HT * 0.5 * Math.pow( 0.9, threats );
+				if (hero.HP > self + 1 && ((threats >= 2 && adjacent > 0) || (critical && threats > 0)
+						|| (boss && threats > 0 && hero.HP * 2 <= hero.HT))) return i;
 			}
 		}
 		for (int i = 0; i < n; i++){
 			Item item = slots.get( i );
-			if (mask[ i ] < 0.5f || item == null) continue;
-			if (item instanceof PotionOfHaste && ((Potion) item).isKnown()){
+			if (mask[ i ] < 0.5f || item == null || !(item instanceof Potion) || !((Potion) item).isKnown()) continue;
+			if (item instanceof PotionOfPurity){
+				if (gas && hero.buff( BlobImmunity.class ) == null
+						&& ((boss && threats > 0) || (threats >= 2 && adjacent == 0) || (threats >= 2 && hero.HP * 2 > hero.HT))) return i;
+			} else if (item instanceof PotionOfHaste){
 				if (hero.buff( Haste.class ) == null && (boss || (threats >= 2 && adjacent > 0) || (critical && threats > 0))) return i;
+			} else if (item instanceof PotionOfInvisibility){
+				if (hero.buff( Invisibility.class ) == null && critical && threats > 0) return i;
+			} else if (item instanceof PotionOfShielding){
+				if (hero.buff( Barrier.class ) == null && ((boss && hurt) || (hurt && adjacent > 0) || (critical && threats > 0))) return i;
+			} else if (item instanceof PotionOfEarthenArmor){
+				if (hero.buff( Barkskin.class ) == null && (boss || (hurt && adjacent > 0))) return i;
+			} else if (item instanceof PotionOfCleansing){
+				if (hasDebuff( hero ) && (critical || (boss && hurt) || (threats >= 2 && adjacent > 0))) return i;
 			}
 		}
 		return -1;
@@ -186,6 +228,11 @@ final class CombatItems {
 
 	private static boolean hasMirrorImage(){
 		for (Mob mob : Dungeon.level.mobs) if (mob instanceof MirrorImage && mob.isAlive()) return true;
+		return false;
+	}
+
+	private static boolean hasDebuff( Hero hero ){
+		for (Buff b : hero.buffs()) if (b.type == Buff.buffType.NEGATIVE) return true;
 		return false;
 	}
 

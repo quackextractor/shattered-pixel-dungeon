@@ -275,6 +275,22 @@ tasks.register('teacherdiag', JavaExec) {
     jvmArgs trainerJvmArgs
     if (project.hasProperty('diagArgs')) args project.property('diagArgs').toString().split(' ')
 }
+tasks.register('rolloutdiag', JavaExec) {
+  group = 'diagnostics'
+  description = 'Runs the teacher with rollout action search.'
+  classpath = sourceSets.main.runtimeClasspath
+  mainClass = 'com.shatteredpixel.shatteredpixeldungeon.superintelligence.diag.RolloutDiag'
+  jvmArgs trainerJvmArgs
+  if (project.hasProperty('rolloutArgs')) args project.property('rolloutArgs').toString().split(' ')
+}
+tasks.register('retrydiag', JavaExec) {
+  group = 'diagnostics'
+  description = 'Runs the teacher with floor checkpoints and stochastic retries.'
+  classpath = sourceSets.main.runtimeClasspath
+  mainClass = 'com.shatteredpixel.shatteredpixeldungeon.superintelligence.diag.RetryDiag'
+  jvmArgs trainerJvmArgs
+  if (project.hasProperty('retryArgs')) args project.property('retryArgs').toString().split(' ')
+}
 tasks.register('episodetrace', JavaExec) {
     group = 'diagnostics'
     description = 'Traces one teacher episode step by step.'

@@ -48,6 +48,7 @@ import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.ActionMapp
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.EnvMode;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.SPDEnv;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Travel;
+import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.WindowBridge;
 import com.shatteredpixel.shatteredpixeldungeon.levels.LastLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.watabou.utils.PathFinder;
@@ -170,6 +171,8 @@ public final class DescentBot {
 					int option = ClassKit.spellOption( Dungeon.hero );
 					if (option < 0) return Action.CANCEL;
 					secondary[ 0 ] = option;
+				} else if (WindowBridge.choosingSubclass()){
+					secondary[ 0 ] = preferredSubclass( Dungeon.hero );
 				}
 				return legal( mask, Action.MENU_SELECT ) ? Action.MENU_SELECT : Action.CANCEL;
 			case TARGETING:
@@ -212,6 +215,10 @@ public final class DescentBot {
 		}
 		if (liveHead == Policy.HEAD_TARGET) return action == Action.CANCEL ? 0 : secondary[ 0 ];
 		return -1;
+	}
+
+	private static int preferredSubclass( Hero hero ){
+		return hero.heroClass == HeroClass.MAGE ? 1 : 0;
 	}
 
 	private Action world( SPDEnv env, float[] mask ){
@@ -611,15 +618,18 @@ public final class DescentBot {
 		if (afflicted && hero.HP * 5 <= hero.HT * 3) return true;
 		int count = hero.visibleEnemies();
 		boolean threatened = false;
+		int threats = 0, adjacent = 0;
 		for (int i = 0; i < count; i++){
 			Mob mob = hero.visibleEnemy( i );
 			if (mob.isAlive() && mob.state == mob.HUNTING && !Tactics.leftAlone( mob ) && !Tactics.invulnerable( mob)){
 				threatened = true;
-				break;
+				threats++;
+				if (Dungeon.level.adjacent( mob.pos, hero.pos )) adjacent++;
 			}
 		}
 		if (!threatened) return false;
-		return dying() || (hero.HP * 5 <= hero.HT * 2 && foeBeside());
+		return dying() || (hero.HP * 5 <= hero.HT * 2 && (foeBeside() || threats >= 2))
+				|| (hero.HP * 2 <= hero.HT && adjacent >= 2);
 	}
 
 	private static int healSlot( SPDEnv env ){
