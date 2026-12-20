@@ -41,6 +41,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfRage;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTeleportation;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTerror;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.ScrollOfPsionicBlast;
+import com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfShock;
 import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.SPDEnv;
 
@@ -77,13 +78,15 @@ final class CombatItems {
 			Item item = slots.get( i );
 			if (mask[ i ] < 0.5f || item == null) continue;
 			boolean gas = item instanceof PotionOfParalyticGas || item instanceof PotionOfToxicGas;
+			boolean shock = item instanceof StoneOfShock;
 			if (gasOnly && !gas) continue;
+			if (shock && (Dungeon.depth < 21 || (hero.HP * 2 > hero.HT && hero.visibleEnemies() < 2))) continue;
 			int radius = explosion( item );
-			if (radius < 0 && !gas) continue;
+			if (radius < 0 && !gas && !shock) continue;
 			boolean known = !(item instanceof Potion) || ((Potion) item).isKnown();
 			if (!known) continue;
 			if (gas && hero.buff( BlobImmunity.class ) == null) continue;
-			Mob target = throwTarget( hero, item, gas ? 0 : radius );
+			Mob target = throwTarget( hero, item, shock ? 2 : gas ? 0 : radius );
 			if (target == null) continue;
 			double score = throwScore( hero, item, target );
 			if (score > bestScore){
@@ -147,6 +150,9 @@ final class CombatItems {
 		int distance = Dungeon.level.distance( hero.pos, mob.pos );
 		if (item instanceof PotionOfParalyticGas || item instanceof PotionOfToxicGas){
 			return hero.buff( BlobImmunity.class ) != null && distance >= 1;
+		}
+		if (item instanceof StoneOfShock){
+			return distance >= 3;
 		}
 		if (item instanceof PotionOfLiquidFlame){
 			return distance >= 3 && chebyshev( hero.pos, mob.pos ) >= 2;

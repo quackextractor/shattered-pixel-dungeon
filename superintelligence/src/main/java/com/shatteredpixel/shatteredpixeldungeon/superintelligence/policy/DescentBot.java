@@ -2,6 +2,7 @@ package com.shatteredpixel.shatteredpixeldungeon.superintelligence.policy;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bleeding;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Blindness;
@@ -56,6 +57,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.MissileWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
+import com.shatteredpixel.shatteredpixeldungeon.plants.Sungrass;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Action;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.ActionMapper;
@@ -345,6 +347,8 @@ public final class DescentBot {
 				return useAt( gas.slot );
 			}
 		}
+		if (Dungeon.depth >= 21 && !Dungeon.bossLevel() && hero.HP * 3 <= hero.HT
+				&& legal( mask, Action.TRAVEL_STAIRS )) return Action.TRAVEL_STAIRS;
 		int ranged = rangedSlot( env );
 		Action tactic = tactics.act( mask, ranged >= 0 && legal( mask, Action.USE ) );
 		tacticStep = tactic;
@@ -385,13 +389,18 @@ public final class DescentBot {
 		}
 		waited = 0;
 		Hunger hunger = hero.buff( Hunger.class );
-		if (hunger != null && hunger.hunger() >= Hunger.HUNGRY && legal( mask, Action.USE )){
+		float foodAt = Dungeon.depth >= 20 ? Hunger.STARVING : Hunger.HUNGRY;
+		if (hunger != null && hunger.hunger() >= foodAt && legal( mask, Action.USE )){
 			int food = foodSlot( env );
 			if (food >= 0) return useAt( food );
 		}
 		if (noEnemies && legal( mask, Action.TALENT ) && !env.mapper().talentChoices().isEmpty()){
 			tacticStep = Action.TALENT;
 			return tacticStep;
+		}
+		if (noEnemies){
+			Action herb = sungrassStep( env, mask );
+			if (herb != null) return herb;
 		}
 		Action lure = lureFist( mask );
 		if (lure != null) return lure;
@@ -421,6 +430,44 @@ public final class DescentBot {
 		if (noEnemies && legal( mask, Action.TRAVEL_ITEM )) return Action.TRAVEL_ITEM;
 		if (noEnemies && legal( mask, Action.TRAVEL_EXPLORE )) return Action.TRAVEL_EXPLORE;
 		return noEnemies && legal( mask, Action.TRAVEL_STAIRS ) ? Action.TRAVEL_STAIRS : null;
+	}
+
+	private static boolean bossAlive( Level level ){
+		for (Mob mob : level.mobs) if (mob.isAlive() && mob.hasProperty( Char.Property.BOSS )) return true;
+		return false;
+	}
+
+	private Action sungrassStep( SPDEnv env, float[] mask ){
+		Hero hero = Dungeon.hero;
+		Level level = Dungeon.level;
+		if (Dungeon.depth < 20) return null;
+		if (Dungeon.bossLevel() && bossAlive( level )) return null;
+		if (hero.HP >= hero.HT) return null;
+		if (!hero.isStarving() && hero.HP * 10 >= hero.HT * 6) return null;
+		if (level.plants.get( hero.pos ) instanceof Sungrass){
+			return legal( mask, Action.REST ) ? Action.REST : null;
+		}
+		boolean[] walk = Tactics.walkable( level );
+		for (int d : PathFinder.NEIGHBOURS8){
+			int c = hero.pos + d;
+			if (c < 0 || c >= level.length() || !walk[ c ]) continue;
+			if (level.plants.get( c ) instanceof Sungrass){
+				Action step = toward( mask, hero.pos, c );
+				if (step != null) return step;
+			}
+		}
+		if (!legal( mask, Action.USE )) return null;
+		int seed = slotOf( env, Sungrass.Seed.class );
+		if (seed < 0) return null;
+		for (int d : PathFinder.NEIGHBOURS8){
+			int c = hero.pos + d;
+			if (c < 0 || c >= level.length() || !walk[ c ]) continue;
+			if (level.water[ c ] || level.avoid[ c ] || Actor.findChar( c ) != null) continue;
+			if (level.plants.get( c ) != null) continue;
+			throwCell = c;
+			return useAt( seed );
+		}
+		return null;
 	}
 
 	private Mob prey( Level level, int hero ){
@@ -466,6 +513,7 @@ public final class DescentBot {
 			Action approach = Tactics.approach( mask, boss );
 			if (approach != null) return approach;
 		}
+		if (Dungeon.depth >= 21 && !Dungeon.bossLevel() && legal( mask, Action.TRAVEL_STAIRS )) return Action.TRAVEL_STAIRS;
 		Mob prey = prey( level, hero );
 		if (prey != null){
 			int step = PathFinder.getStep( hero, prey.pos, Travel.passThroughView( level ) );

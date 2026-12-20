@@ -82,6 +82,8 @@ public final class RetryDiag {
 		int maxDepth = 1;
 		int bestScore = 0;
 		int trace21Used = -1;
+		int trace22Used = -1;
+		boolean dkTraced = false;
 		for (int used = 0; used < attempts; used++){
 			if (beam.isEmpty()) break;
 			beam.sort( (a,b) -> Integer.compare( b.score, a.score ));
@@ -90,10 +92,11 @@ public final class RetryDiag {
 			if (chooser.nextFloat() < 0.25f) index = chooser.nextInt( beam.size());
 			String pick = System.getenv( "SPD_RETRY_PICK" );
 			if (pick != null){
-				int want = Integer.parseInt( pick );
+				boolean exact = pick.startsWith( "=" );
+				int want = Integer.parseInt( exact ? pick.substring( 1 ) : pick );
 				boolean found = false;
 				for (int i = 0; i < beam.size(); i++){
-					if (beam.get( i ).depth >= want){
+					if (exact ? beam.get( i ).depth == want : beam.get( i ).depth >= want){
 						index = i;
 						found = true;
 						break;
@@ -109,8 +112,11 @@ public final class RetryDiag {
 			String traceUsed = System.getenv( "SPD_RETRY_TRACE" );
 			boolean trace = traceUsed != null && (traceUsed.equals( "last" ) ? used == attempts - 1
 					: traceUsed.equals( "best" ) ? (index == 0 && base.depth >= 20 && used >= attempts - 10)
+					: traceUsed.equals( "dk20" ) ? (base.depth == 20 && base.hp >= 80 && !dkTraced)
 					: traceUsed.equals( "depth21" ) ? used == trace21Used
+					: traceUsed.equals( "depth22" ) ? used == trace22Used
 					: traceUsed.equals( Integer.toString( used )));
+			if (trace && traceUsed != null && traceUsed.equals( "dk20" )) dkTraced = true;
 			DescentBot bot = new DescentBot();
 			Random rnd = new Random( 0x9E3779B97F4A7C15L * ( used + 1 ) + seed.hashCode() );
 			boolean gearDone = false;
@@ -131,9 +137,10 @@ public final class RetryDiag {
 					}
 				}
 				if (traceUsed != null && traceUsed.equals( "depth21" ) && trace21Used < 0 && Dungeon.depth >= 21) trace21Used = used;
+				if (traceUsed != null && traceUsed.equals( "depth22" ) && trace22Used < 0 && Dungeon.depth >= 22) trace22Used = used;
 				int[] secondary = new int[ 1 ];
 				Action action = bot.act( env, secondary );
-				if ((trace || (traceUsed != null && traceUsed.equals( "depth21" ) && used == trace21Used)) && Dungeon.depth >= 15 && Dungeon.hero != null){
+				if ((trace || (traceUsed != null && traceUsed.equals( "depth21" ) && used == trace21Used) || (traceUsed != null && traceUsed.equals( "depth22" ) && used == trace22Used)) && Dungeon.depth >= 15 && Dungeon.hero != null){
 					if (turns == 5164 && "true".equals( System.getenv( "SPD_DEBUG_MAP" ) )){
 						for (int y = 12; y < 40; y++){
 							StringBuilder row = new StringBuilder();
@@ -189,7 +196,9 @@ public final class RetryDiag {
 					for (int s = 0; s < sm.length; s++){
 						if (sm[ s ] < 0.5f) continue;
 						com.shatteredpixel.shatteredpixeldungeon.items.Item it = env.mapper().slot( s );
-						if (it != null) inv.append( it.getClass().getSimpleName()).append( ' ' );
+						if (it != null) inv.append( it instanceof com.shatteredpixel.shatteredpixeldungeon.plants.Plant.Seed
+								? it.getClass().getEnclosingClass().getSimpleName() + "Seed"
+								: it.getClass().getSimpleName()).append( ' ' );
 					}
 					System.out.println( "INV " + inv );
 					System.out.flush();
