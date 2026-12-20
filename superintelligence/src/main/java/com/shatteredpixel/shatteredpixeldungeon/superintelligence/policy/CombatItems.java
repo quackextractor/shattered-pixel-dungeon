@@ -32,6 +32,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfToxicGas;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfCleansing;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfEarthenArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfShielding;
+import com.shatteredpixel.shatteredpixeldungeon.items.remains.RemainsItem;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfLullaby;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfMagicMapping;
@@ -192,6 +193,10 @@ final class CombatItems {
 		for (int i = 0; i < n; i++){
 			Item item = slots.get( i );
 			if (mask[ i ] < 0.5f || item == null) continue;
+			if (item instanceof RemainsItem && Dungeon.depth >= 20 && hero.buff( Barrier.class ) == null
+					&& (boss || critical || (hurt && adjacent > 0))) return i;
+			if (item instanceof ScrollOfTeleportation && Dungeon.bossLevel() && boss
+					&& hero.HP * 5 <= hero.HT * 3 && threats > 0) return i;
 			if (!(item instanceof Scroll) || !((Scroll) item).isKnown()) continue;
 			if (item instanceof ScrollOfTeleportation){
 				if (!Dungeon.bossLevel() && ((crush( hero) && adjacent > 0) || (critical && threats >= 2))) return i;
@@ -241,6 +246,7 @@ final class CombatItems {
 		for (int i = 0; i < n; i++){
 			Item item = slots.get( i );
 			if (mask[ i ] < 0.5f || item == null) continue;
+			if (item instanceof RemainsItem && Dungeon.depth >= 20) return i;
 			if (item instanceof PotionOfExperience && ((Potion) item).isKnown()) return i;
 			if (item instanceof ScrollOfMagicMapping && ((Scroll) item).isKnown()) return i;
 		}

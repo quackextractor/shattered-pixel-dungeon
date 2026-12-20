@@ -159,12 +159,15 @@ public final class Tactics {
 	static Action strike( float[] mask ){
 		Hero hero = Dungeon.hero;
 		Mob guardian = null, foe = null, skeleton = null, seek = null, pylon = null;
+		Mob king = null;
 		int visible = hero.visibleEnemies();
 		for (int i = 0; i < visible; i++){
 			Mob mob = hero.visibleEnemy( i );
 			if (!mob.isAlive() || leftAlone( mob ) || invulnerable( mob )) continue;
 			if (mob instanceof DM300 && ((DM300) mob).isSupercharged()) continue;
 			if (mob instanceof Pylon && mob.state == mob.HUNTING && pylon == null) pylon = mob;
+			if (mob instanceof DwarfKing && mob.buff( DwarfKing.DKBarrior.class ) != null) continue;
+			if (mob instanceof DwarfKing && Dungeon.level.adjacent( mob.pos, hero.pos ) && king == null) king = mob;
 			Mob ward = guardian( mob );
 			if (ward != null){
 				if (Dungeon.level.adjacent( ward.pos, hero.pos )){
@@ -181,7 +184,8 @@ public final class Tactics {
 				if (pylon == null || Dungeon.level.distance( hero.pos, mob.pos ) < Dungeon.level.distance( hero.pos, pylon.pos )) pylon = mob;
 			}
 		}
-		Action hit = direction( mask, guardian );
+		Action hit = direction( mask, king );
+		if (hit == null) hit = direction( mask, guardian );
 		if (hit == null) hit = direction( mask, foe );
 		if (hit == null && guardian == null && foe == null && seek != null) hit = approach( mask, seek );
 		if (hit == null) hit = direction( mask, skeleton );

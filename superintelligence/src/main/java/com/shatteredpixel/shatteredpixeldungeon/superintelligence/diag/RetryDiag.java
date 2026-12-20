@@ -6,6 +6,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DwarfKing;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
@@ -80,26 +81,44 @@ public final class RetryDiag {
 		consider( beam, env, 0 );
 		int maxDepth = 1;
 		int bestScore = 0;
+		int trace21Used = -1;
 		for (int used = 0; used < attempts; used++){
 			if (beam.isEmpty()) break;
 			beam.sort( (a,b) -> Integer.compare( b.score, a.score ));
 			Random chooser = new Random( 0x9E3779B97F4A7C15L * ( used + 1 ) ^ seed.hashCode() );
 			int index = (int)( -Math.log( 1 - chooser.nextDouble()) * 2.0 );
 			if (chooser.nextFloat() < 0.25f) index = chooser.nextInt( beam.size());
+			String pick = System.getenv( "SPD_RETRY_PICK" );
+			if (pick != null){
+				int want = Integer.parseInt( pick );
+				boolean found = false;
+				for (int i = 0; i < beam.size(); i++){
+					if (beam.get( i ).depth >= want){
+						index = i;
+						found = true;
+						break;
+					}
+				}
+				if (!found) index = 0;
+			}
 			if (index >= beam.size()) index = beam.size() - 1;
 			Entry base = beam.get( index );
 			base.snap.restore( env );
 			int previousDepth = Dungeon.depth;
 			int lastTurn = env.turnsTotal();
 			String traceUsed = System.getenv( "SPD_RETRY_TRACE" );
-			boolean trace = traceUsed != null && (traceUsed.equals( "last" ) ? used == attempts - 1 : traceUsed.equals( Integer.toString( used )));
+			boolean trace = traceUsed != null && (traceUsed.equals( "last" ) ? used == attempts - 1
+					: traceUsed.equals( "best" ) ? (index == 0 && base.depth >= 20 && used >= attempts - 10)
+					: traceUsed.equals( "depth21" ) ? used == trace21Used
+					: traceUsed.equals( Integer.toString( used )));
 			DescentBot bot = new DescentBot();
 			Random rnd = new Random( 0x9E3779B97F4A7C15L * ( used + 1 ) + seed.hashCode() );
 			boolean gearDone = false;
 			while (env.running()){
 				int turns = env.turnsTotal();
 				if (Dungeon.hero != null && Dungeon.hero.isAlive()
-						&& (Dungeon.depth != previousDepth || (turns != lastTurn && turns % 50 == 0))){
+						&& (Dungeon.depth != previousDepth
+						|| (turns != lastTurn && turns % (Dungeon.depth >= 20 ? 10 : 50) == 0))){
 					previousDepth = Dungeon.depth;
 					lastTurn = turns;
 					Entry added = consider( beam, env, bestScore );
@@ -111,9 +130,10 @@ public final class RetryDiag {
 						System.out.flush();
 					}
 				}
+				if (traceUsed != null && traceUsed.equals( "depth21" ) && trace21Used < 0 && Dungeon.depth >= 21) trace21Used = used;
 				int[] secondary = new int[ 1 ];
 				Action action = bot.act( env, secondary );
-				if (trace && Dungeon.depth >= 15 && Dungeon.hero != null){
+				if ((trace || (traceUsed != null && traceUsed.equals( "depth21" ) && used == trace21Used)) && Dungeon.depth >= 15 && Dungeon.hero != null){
 					if (turns == 5164 && "true".equals( System.getenv( "SPD_DEBUG_MAP" ) )){
 						for (int y = 12; y < 40; y++){
 							StringBuilder row = new StringBuilder();
@@ -174,8 +194,9 @@ public final class RetryDiag {
 					System.out.println( "INV " + inv );
 					System.out.flush();
 				}
+				float chance = Dungeon.depth >= 20 ? Math.max( epsilon, 0.12f ) : epsilon;
 				if (env.mode() == EnvMode.WORLD && Dungeon.hero != null
-						&& rnd.nextFloat() < epsilon){
+						&& rnd.nextFloat() < chance){
 					Action random = Dungeon.hero.visibleEnemies() == 0
 							? randomWorld( env, rnd )
 							: randomCombat( env, rnd );
@@ -212,7 +233,7 @@ public final class RetryDiag {
 		boolean poisoned = hero.buff( com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Poison.class ) != null
 				|| hero.buff( com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bleeding.class ) != null
 				|| hero.buff( com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Ooze.class ) != null;
-		if (hero.HP * 5 <= hero.HT || (hero.HP * 2 <= hero.HT && (poisoned || hero.isStarving()))){
+		if (Dungeon.depth < 20 && (hero.HP * 5 <= hero.HT || (hero.HP * 2 <= hero.HT && (poisoned || hero.isStarving())))){
 			boolean rescue = false;
 			for (Item it : hero.belongings.backpack.items){
 				if (it instanceof PotionOfHealing) rescue = true;
@@ -220,9 +241,13 @@ public final class RetryDiag {
 			if (!rescue) return null;
 		}
 		int boss = 0;
+		int shieldProgress = 0;
 		for (Mob mob : Dungeon.level.mobs){
 			if (mob.isAlive() && mob.hasProperty( Char.Property.BOSS )){
 				boss = Math.max( boss, (mob.HT - mob.HP) * 1000 / Math.max( 1, mob.HT ));
+			}
+			if (mob.isAlive() && mob instanceof DwarfKing && mob.shielding() > 0){
+				shieldProgress = Math.max( shieldProgress, (300 - mob.shielding()) * 1000 );
 			}
 		}
 		int visited = 0;
@@ -246,7 +271,7 @@ public final class RetryDiag {
 			else if (it instanceof PotionOfParalyticGas) resources += purity && para ? 250000 : 30000;
 			else if (it instanceof PotionOfShielding) resources += 50000;
 			else if (it instanceof PotionOfEarthenArmor) resources += 50000;
-			else if (it instanceof Food) resources += 15000;
+			else if (it instanceof Food) resources += Dungeon.depth >= 20 ? 100000 : 15000;
 			else if (it instanceof Wand) resources += 10000 + Math.max( 0, ((Wand) it).curCharges ) * 5000;
 			else if (it instanceof Potion || it instanceof Scroll) resources += 5000;
 		}
@@ -263,7 +288,8 @@ public final class RetryDiag {
 		if (hero.belongings.artifact() != null) resources += 30000 + hero.belongings.artifact().level() * 10000;
 		resources += hero.lvl * 30000 + hero.HT * 500;
 		int score = Dungeon.depth * 10000000 + hero.HP * 10000 / Math.max( 1, hero.HT ) * 10
-				+ boss * 100 + Math.min( visited, 2000 ) * 5 + resources;
+				+ boss * 100 + shieldProgress + Math.min( visited, 2000 ) * 5 + resources;
+		if (Dungeon.depth >= 20) score += hero.HP * 5000;
 		Entry candidate = new Entry( StateSnapshot.capture( env ), score, Dungeon.depth, hero.HP, env.turnsTotal());
 		Entry worstSame = null;
 		int same = 0;
@@ -271,7 +297,7 @@ public final class RetryDiag {
 			if (e.depth == candidate.depth && (worstSame == null || e.score < worstSame.score)) worstSame = e;
 			if (e.depth == candidate.depth) same++;
 		}
-		if (same >= 12){
+		if (same >= (Dungeon.depth >= 20 ? 24 : 12)){
 			if (score > worstSame.score){
 				beam.remove( worstSame );
 				beam.add( candidate );

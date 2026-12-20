@@ -6,6 +6,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.TalentButton;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.headless.HeadlessGame;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndChooseAbility;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndChooseSubclass;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndTradeItem;
@@ -193,6 +194,10 @@ public static boolean selectOption( int index ){
 
 	public static boolean choosingSubclass(){
 		return window() instanceof WndChooseSubclass;
+	}
+
+	public static boolean choosingAbility(){
+		return window() instanceof WndChooseAbility;
 	}
 
 	public static boolean close(){

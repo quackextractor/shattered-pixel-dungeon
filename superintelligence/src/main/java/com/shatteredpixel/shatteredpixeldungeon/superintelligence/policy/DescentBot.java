@@ -4,8 +4,10 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bleeding;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Blindness;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Burning;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MagicImmune;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MindVision;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Ooze;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Poison;
@@ -13,6 +15,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DwarfKing;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Pylon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogDzewa;
@@ -21,10 +24,14 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
 import com.shatteredpixel.shatteredpixeldungeon.items.Amulet;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.KingsCrown;
 import com.shatteredpixel.shatteredpixeldungeon.items.TengusMask;
 import com.shatteredpixel.shatteredpixeldungeon.items.Waterskin;
 import com.shatteredpixel.shatteredpixeldungeon.items.bags.Bag;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClassArmor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.ArmorAbility;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.warrior.Endure;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TimekeepersHourglass;
@@ -127,6 +134,8 @@ public final class DescentBot {
 	private Item activeItem;
 	private int throwCell = -1;
 	private boolean hourglassPending;
+	private boolean spellbookPending;
+	private boolean crownPending;
 
 	private Action useAt( int slot ){
 		pendingSlot = slot;
@@ -176,9 +185,23 @@ public final class DescentBot {
 				secondary[ 0 ] = TalentChoice.pick( env );
 				return Action.MENU_SELECT;
 			case MENU:
+				if (crownPending){
+					if (WindowBridge.choosingAbility()){
+						secondary[ 0 ] = preferredAbility( Dungeon.hero );
+						return legal( mask, Action.MENU_SELECT ) ? Action.MENU_SELECT : Action.CANCEL;
+					}
+					crownPending = false;
+					secondary[ 0 ] = 0;
+					return legal( mask, Action.MENU_SELECT ) ? Action.MENU_SELECT : Action.CANCEL;
+				}
 				if (hourglassPending){
 					hourglassPending = false;
 					secondary[ 0 ] = 1;
+					return legal( mask, Action.MENU_SELECT ) ? Action.MENU_SELECT : Action.CANCEL;
+				}
+				if (spellbookPending){
+					spellbookPending = false;
+					secondary[ 0 ] = 0;
 					return legal( mask, Action.MENU_SELECT ) ? Action.MENU_SELECT : Action.CANCEL;
 				}
 				if (ClassKit.spellMenu()){
@@ -244,6 +267,14 @@ public final class DescentBot {
 		return hero.heroClass == HeroClass.MAGE ? 1 : 0;
 	}
 
+	private static int preferredAbility( Hero hero ){
+		switch (hero.heroClass){
+			case WARRIOR: return 2;
+			case HUNTRESS: return 1;
+			default: return 0;
+		}
+	}
+
 	private Action world( SPDEnv env, float[] mask ){
 		Hero hero = Dungeon.hero;
 		pendingSlot = -1;
@@ -274,6 +305,13 @@ public final class DescentBot {
 				hourglassPending = true;
 				return useAt( hourglass );
 			}
+			int spellbook = spellbookSlot( env );
+			if (spellbook >= 0){
+				spellbookPending = true;
+				return useAt( spellbook );
+			}
+			int ability = abilitySlot( env );
+			if (ability >= 0) return useAt( ability );
 		}
 		if (superchargedBoss() && legal( mask, Action.USE )){
 			Mob pylon = bossTarget();
@@ -290,7 +328,11 @@ public final class DescentBot {
 		boolean noEnemies = noThreats( hero );
 		if (noEnemies && legal( mask, Action.USE )){
 			int improve = improveSlot( env );
-			if (improve >= 0) return useAt( improve );
+			if (improve >= 0){
+				Item item = env.mapper().slot( improve );
+				if (item instanceof KingsCrown) crownPending = true;
+				return useAt( improve );
+			}
 		}
 		if (legal( mask, Action.USE )){
 			int defense = CombatItems.defensiveSlot( env );
@@ -530,10 +572,17 @@ public final class DescentBot {
 	}
 
 	private static Mob bossTarget(){
-		Mob boss = null, invulnerable = null, pylon = null;
+		Mob boss = null, invulnerable = null, pylon = null, summon = null;
 		Hero hero = Dungeon.hero;
+		boolean shielded = false;
+		for (Mob mob : Dungeon.level.mobs){
+			if (mob.isAlive() && mob instanceof DwarfKing && mob.buff( DwarfKing.DKBarrior.class ) != null) shielded = true;
+		}
 		for (Mob mob : Dungeon.level.mobs){
 			if (!mob.isAlive() || Tactics.leftAlone( mob )) continue;
+			if (shielded && mob.alignment == Char.Alignment.ENEMY && !mob.hasProperty( Char.Property.BOSS )
+					&& !(mob instanceof Pylon)
+					&& (summon == null || Dungeon.level.distance( hero.pos, mob.pos ) < Dungeon.level.distance( hero.pos, summon.pos ))) summon = mob;
 			if (mob instanceof Pylon && mob.state == mob.HUNTING
 					&& (pylon == null || Dungeon.level.distance( hero.pos, mob.pos ) < Dungeon.level.distance( hero.pos, pylon.pos ))) pylon = mob;
 			if (Tactics.invulnerable( mob )){
@@ -549,6 +598,7 @@ public final class DescentBot {
 				if (boss == null || Dungeon.level.distance( hero.pos, mob.pos ) < Dungeon.level.distance( hero.pos, boss.pos )) boss = mob;
 			}
 		}
+		if (shielded && summon != null) return summon;
 		if (pylon != null) return pylon;
 		return boss != null ? boss : invulnerable;
 	}
@@ -904,6 +954,7 @@ public final class DescentBot {
 			if (item instanceof ScrollOfIdentify && ((Scroll) item).isKnown() && holdsUnknownPotion()) return i;
 			if (tried.contains( item )) continue;
 			if (item instanceof TengusMask && hero.subClass == HeroSubClass.NONE) return i;
+			if (item instanceof KingsCrown && hero.armorAbility == null && hero.belongings.armor() != null) return i;
 			if (item instanceof StoneOfEnchantment && enchantTarget( hero ) != null) return i;
 			if (item instanceof PotionOfStrength && item.isIdentified()) return i;
 			if (item instanceof ScrollOfRemoveCurse && hasCursedEquipped( hero )) return i;
@@ -1082,6 +1133,52 @@ public final class DescentBot {
 			if (mask[ i ] > 0.5f && slots.get( i ) instanceof StoneOfEnchantment) return i;
 		}
 		return -1;
+	}
+
+	private int abilitySlot( SPDEnv env ){
+		Hero hero = Dungeon.hero;
+		ArmorAbility ability = hero.armorAbility;
+		if (ability == null || ability.useTargeting()) return -1;
+		Armor armor = hero.belongings.armor();
+		if (!(armor instanceof ClassArmor)) return -1;
+		ClassArmor classArmor = (ClassArmor) armor;
+		if (classArmor.charge < ability.chargeUse( hero )) return -1;
+		int slot = slotOfItem( env, classArmor );
+		if (slot < 0) return -1;
+		if (ability instanceof Endure){
+			if (hero.buff( Endure.EndureTracker.class ) != null) return -1;
+			if (foeBeside() && (bossHunting() || hero.HP * 3 <= hero.HT * 2)) return slot;
+			return -1;
+		}
+		if (ability instanceof com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.mage.ElementalBlast
+				&& hero.belongings.getItem( MagesStaff.class ) == null) return -1;
+		if (foeBeside() && (bossHunting() || hero.HP * 3 <= hero.HT * 2)) return slot;
+		return -1;
+	}
+
+	private static int spellbookSlot( SPDEnv env ){
+		int slot = slotOf( env, UnstableSpellbook.class );
+		if (slot < 0) return -1;
+		Item item = env.mapper().slot( slot );
+		Hero hero = Dungeon.hero;
+		if (!(item instanceof UnstableSpellbook) || !item.isEquipped( hero )) return -1;
+		if (!item.actions( hero ).contains( UnstableSpellbook.AC_READ )) return -1;
+		if (hero.buff( Blindness.class ) != null || hero.buff( MagicImmune.class ) != null) return -1;
+		String status = item.status();
+		if (status == null) return -1;
+		int charge = 0;
+		for (int i = 0; i < status.length(); i++){
+			char c = status.charAt( i );
+			if (c < '0' || c > '9') break;
+			charge = charge * 10 + (c - '0');
+		}
+		if (charge <= 0) return -1;
+		boolean shielded = false;
+		for (Mob mob : Dungeon.level.mobs){
+			if (mob.isAlive() && mob instanceof DwarfKing && mob.shielding() > 0) shielded = true;
+		}
+		boolean danger = bossHunting() && shielded;
+		return danger ? slot : -1;
 	}
 
 	private static int hourglassSlot( SPDEnv env ){
