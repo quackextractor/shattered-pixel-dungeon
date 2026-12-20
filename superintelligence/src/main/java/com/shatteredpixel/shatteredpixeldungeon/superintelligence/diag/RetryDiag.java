@@ -9,6 +9,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DwarfKing;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.Waterskin;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHaste;
@@ -21,6 +22,8 @@ import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfShi
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfUpgrade;
 import com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfBlink;
+import com.shatteredpixel.shatteredpixeldungeon.plants.Sungrass;
+import com.watabou.utils.PathFinder;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.cli.Cli;
@@ -83,6 +86,7 @@ public final class RetryDiag {
 		int bestScore = 0;
 		int trace21Used = -1;
 		int trace22Used = -1;
+		int trace24Used = -1;
 		boolean dkTraced = false;
 		for (int used = 0; used < attempts; used++){
 			if (beam.isEmpty()) break;
@@ -115,6 +119,7 @@ public final class RetryDiag {
 					: traceUsed.equals( "dk20" ) ? (base.depth == 20 && base.hp >= 80 && !dkTraced)
 					: traceUsed.equals( "depth21" ) ? used == trace21Used
 					: traceUsed.equals( "depth22" ) ? used == trace22Used
+					: traceUsed.equals( "depth24" ) ? used == trace24Used
 					: traceUsed.equals( Integer.toString( used )));
 			if (trace && traceUsed != null && traceUsed.equals( "dk20" )) dkTraced = true;
 			DescentBot bot = new DescentBot();
@@ -138,9 +143,10 @@ public final class RetryDiag {
 				}
 				if (traceUsed != null && traceUsed.equals( "depth21" ) && trace21Used < 0 && Dungeon.depth >= 21) trace21Used = used;
 				if (traceUsed != null && traceUsed.equals( "depth22" ) && trace22Used < 0 && Dungeon.depth >= 22) trace22Used = used;
+				if (traceUsed != null && traceUsed.equals( "depth24" ) && trace24Used < 0 && Dungeon.depth >= 24) trace24Used = used;
 				int[] secondary = new int[ 1 ];
 				Action action = bot.act( env, secondary );
-				if ((trace || (traceUsed != null && traceUsed.equals( "depth21" ) && used == trace21Used) || (traceUsed != null && traceUsed.equals( "depth22" ) && used == trace22Used)) && Dungeon.depth >= 15 && Dungeon.hero != null){
+				if ((trace || (traceUsed != null && traceUsed.equals( "depth21" ) && used == trace21Used) || (traceUsed != null && traceUsed.equals( "depth22" ) && used == trace22Used) || (traceUsed != null && traceUsed.equals( "depth24" ) && used == trace24Used)) && Dungeon.depth >= 15 && Dungeon.hero != null){
 					if (turns == 5164 && "true".equals( System.getenv( "SPD_DEBUG_MAP" ) )){
 						for (int y = 12; y < 40; y++){
 							StringBuilder row = new StringBuilder();
@@ -160,6 +166,23 @@ public final class RetryDiag {
 					if (!gearDone){
 						gearDone = true;
 						Hero h = Dungeon.hero;
+						if (Dungeon.depth >= 24){
+							StringBuilder near = new StringBuilder( "NEAR" );
+							for (int d : PathFinder.NEIGHBOURS8){
+								int c = h.pos + d;
+								if (c < 0 || c >= Dungeon.level.length()) continue;
+								near.append( ' ' ).append( c ).append( ':' ).append( Dungeon.level.map[ c ] );
+								if (Dungeon.level.traps.get( c ) != null) near.append( 'T' ).append( Dungeon.level.traps.get( c ).getClass().getSimpleName());
+								if (Dungeon.level.plants.get( c ) != null) near.append( 'P' ).append( Dungeon.level.plants.get( c ).getClass().getSimpleName());
+								Char oc = com.shatteredpixel.shatteredpixeldungeon.actors.Actor.findChar( c );
+								if (oc != null) near.append( 'C' ).append( oc.getClass().getSimpleName());
+							}
+							System.out.println( near );
+							StringBuilder mo = new StringBuilder( "MOBS" );
+							for (Mob m : Dungeon.level.mobs) if (m.isAlive()) mo.append( ' ' ).append( m.getClass().getSimpleName()).append( '@').append( m.pos ).append( ':' ).append( m.HP ).append( '/' ).append( m.HT ).append( ':' ).append( m.state );
+							System.out.println( mo );
+							System.out.flush();
+						}
 						StringBuilder g = new StringBuilder();
 						com.shatteredpixel.shatteredpixeldungeon.items.Item[] worn = new com.shatteredpixel.shatteredpixeldungeon.items.Item[]{ h.belongings.weapon(), h.belongings.armor(), h.belongings.ring(), h.belongings.misc(), h.belongings.artifact() };
 						for (com.shatteredpixel.shatteredpixeldungeon.items.Item w : worn) if (w != null) g.append( w.getClass().getSimpleName()).append( '+').append( w.level()).append( ' ' );
@@ -201,6 +224,7 @@ public final class RetryDiag {
 								: it.getClass().getSimpleName()).append( ' ' );
 					}
 					System.out.println( "INV " + inv );
+					if (Dungeon.hero.belongings.getItem( Waterskin.class ) != null) System.out.println( "WATER " + Dungeon.hero.belongings.getItem( Waterskin.class ).volume() );
 					System.out.flush();
 				}
 				float chance = Dungeon.depth >= 20 ? Math.max( epsilon, 0.12f ) : epsilon;
@@ -280,6 +304,7 @@ public final class RetryDiag {
 			else if (it instanceof PotionOfParalyticGas) resources += purity && para ? 250000 : 30000;
 			else if (it instanceof PotionOfShielding) resources += 50000;
 			else if (it instanceof PotionOfEarthenArmor) resources += 50000;
+			else if (it instanceof Sungrass.Seed) resources += Dungeon.depth >= 20 ? 300000 : 10000;
 			else if (it instanceof Food) resources += Dungeon.depth >= 20 ? 100000 : 15000;
 			else if (it instanceof Wand) resources += 10000 + Math.max( 0, ((Wand) it).curCharges ) * 5000;
 			else if (it instanceof Potion || it instanceof Scroll) resources += 5000;

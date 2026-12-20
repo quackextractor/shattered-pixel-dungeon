@@ -443,7 +443,7 @@ public final class DescentBot {
 		if (Dungeon.depth < 20) return null;
 		if (Dungeon.bossLevel() && bossAlive( level )) return null;
 		if (hero.HP >= hero.HT) return null;
-		if (!hero.isStarving() && hero.HP * 10 >= hero.HT * 6) return null;
+		if (hero.HP * 2 > hero.HT) return null;
 		if (level.plants.get( hero.pos ) instanceof Sungrass){
 			return legal( mask, Action.REST ) ? Action.REST : null;
 		}
