@@ -407,6 +407,9 @@ something.
 # replay a recorded run and confirm it still reproduces
 ./gradlew :superintelligence:verify --args="run.dat"
 
+# show what damaged the hero and the top causes in the final 20 turns
+./gradlew :superintelligence:damage --args="run.dat"
+
 # play a checkpoint at each temperature on fixed seeds: depth, floors reached, agreement with the teacher
 # 0.5 is the temperature to quote: on EVAL-0..1499 (2026-11-19) train-1119d read 5.188 at 1.0, 5.193 at 0.7,
 # 5.273 at 0.5 and 5.250 at 0.3 against a 5.325 teacher; collection still samples at 1.0

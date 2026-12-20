@@ -87,6 +87,14 @@ out.write( "reward_profile=" + replay.rewardProfile.key() );
 				out.write( "world_end=" + replay.worldEnd );
 				out.newLine();
 			}
+			if (!replay.damage.isEmpty()){
+				out.write( "damage=" + encodeDamage( replay.damage ));
+				out.newLine();
+			}
+			if (!replay.damageTail.isEmpty()){
+				out.write( "damage_tail=" + encodeDamage( replay.damageTail ));
+				out.newLine();
+			}
  			out.write( "steps=" + replay.steps.size() );
 			out.newLine();
 
@@ -120,6 +128,26 @@ out.write( "reward_profile=" + replay.rewardProfile.key() );
 				out.write( Integer.toString( step.accepted ));
 				out.newLine();
 			}
+		}
+	}
+
+	private static String encodeDamage( java.util.Map<String, Integer> damage ){
+		StringBuilder sb = new StringBuilder();
+		for (java.util.Map.Entry<String, Integer> e : damage.entrySet()){
+			if (sb.length() > 0) sb.append( ',' );
+			sb.append( e.getKey() ).append( ':' ).append( e.getValue() );
+		}
+		return sb.toString();
+	}
+
+	private static void decodeDamage( String value, java.util.Map<String, Integer> into ){
+		if (value == null || value.isEmpty()) return;
+		for (String pair : value.split( "," )){
+			int colon = pair.lastIndexOf( ':' );
+			if (colon <= 0) continue;
+			try {
+				into.merge( pair.substring( 0, colon ), Integer.parseInt( pair.substring( colon + 1 )), Integer::sum );
+			} catch (NumberFormatException ignored){}
 		}
 	}
 
@@ -296,6 +324,8 @@ out.write( "reward_profile=" + replay.rewardProfile.key() );
 				case "playback":   replay.playback = value; break;
 				case "scenario":   replay.scenario = value; break;
 				case "world_end":  replay.worldEnd = value; break;
+				case "damage":     decodeDamage( value, replay.damage ); break;
+				case "damage_tail": decodeDamage( value, replay.damageTail ); break;
 				default: break;
 			}
 		}

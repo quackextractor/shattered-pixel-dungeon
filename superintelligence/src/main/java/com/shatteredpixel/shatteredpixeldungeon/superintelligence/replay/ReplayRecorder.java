@@ -2,13 +2,17 @@ package com.shatteredpixel.shatteredpixeldungeon.superintelligence.replay;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.DamageLog;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Action;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.EnvConfig;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.EnvMode;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.SPDEnv;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 
 public class ReplayRecorder {
@@ -16,6 +20,22 @@ public class ReplayRecorder {
 private final Replay replay = new Replay();
 	private boolean recording;
 	private boolean rngFingerprint;
+	private final Map<String, Integer> damage = new LinkedHashMap<>();
+	private final List<DamageEvent> damageEvents = new ArrayList<>();
+
+	private static final float DAMAGE_TAIL_TURNS = 20f;
+
+	private static class DamageEvent {
+		final String source;
+		final int amount;
+		final float turn;
+
+		DamageEvent( String source, int amount, float turn ){
+			this.source = source;
+			this.amount = amount;
+			this.turn = turn;
+		}
+	}
 
 	public ReplayRecorder() {}
 
@@ -54,6 +74,31 @@ private final Replay replay = new Replay();
 		}
 
 		recording = true;
+		damage.clear();
+		damageEvents.clear();
+		DamageLog.listener( ( amount, source ) -> {
+			if (!recording) return;
+			String label = damageSource( source );
+			damage.merge( label, amount, Integer::sum );
+			replay.damage.merge( label, amount, Integer::sum );
+			damageEvents.add( new DamageEvent( label, amount, Actor.now() ));
+		});
+	}
+
+
+	public static String damageSource( Object source ){
+		if (source == null) return "unknown";
+		if (source instanceof Class) {
+			String name = ((Class<?>) source).getSimpleName();
+			return name.isEmpty() ? "unknown" : name;
+		}
+		Class<?> type = source.getClass();
+		String name = type.getSimpleName();
+		while (name.isEmpty() && type.getSuperclass() != null){
+			type = type.getSuperclass();
+			name = type.getSimpleName();
+		}
+		return name.isEmpty() ? "unknown" : name;
 	}
 
 
@@ -132,6 +177,16 @@ private final Replay replay = new Replay();
 
 
 	public void end( double score, int depth, int turns, int generation, String termination ){
+		if (recording){
+			replay.damageTail.clear();
+			float endTurn = Actor.now();
+			for (DamageEvent event : damageEvents){
+				if (event.turn >= endTurn - DAMAGE_TAIL_TURNS){
+					replay.damageTail.merge( event.source, event.amount, Integer::sum );
+				}
+			}
+		}
+		DamageLog.listener( null );
 		replay.captureOutcome( score, depth, turns, generation, termination );
 		recording = false;
 	}

@@ -102,6 +102,7 @@ reported success.
 # record it, then prove the recording still reproduces
 ./gradlew :superintelligence:rollout --args="--seed PROBESEED --save run.replay"
 ./gradlew :superintelligence:verify --args="run.replay"
+./gradlew :superintelligence:damage --args="run.replay"
 
 # regenerate the DROP-in-SLOT fixture the viewer gates play; it verifies before writing
 ./gradlew :superintelligence:dropfixture --args="dropfixture --save test-replays/duelist-drop.replay"

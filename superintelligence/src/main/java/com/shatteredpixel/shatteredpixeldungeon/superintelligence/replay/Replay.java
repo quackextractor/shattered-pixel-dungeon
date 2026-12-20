@@ -134,6 +134,10 @@ public class Replay {
 
 	public String worldEnd = "";
 
+	public final java.util.LinkedHashMap<String, Integer> damage = new java.util.LinkedHashMap<>();
+
+	public final java.util.LinkedHashMap<String, Integer> damageTail = new java.util.LinkedHashMap<>();
+
 	public void captureOutcome( double score, int depth, int turns, int generation, String termination ){
 		this.score = score;
 		this.depth = depth;
@@ -151,5 +155,7 @@ public class Replay {
 		declaredSteps = 0;
 		truncatedAt = -1;
 		rewardProfile = com.shatteredpixel.shatteredpixeldungeon.superintelligence.reward.RewardProfile.DEFAULT;
+		damage.clear();
+		damageTail.clear();
 	}
 }

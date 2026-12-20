@@ -16,7 +16,7 @@ import static com.shatteredpixel.shatteredpixeldungeon.superintelligence.diag.Ga
 
 public class VerifyCheck {
 
-	private static final int CHECKS = 17;
+	private static final int CHECKS = 18;
 
 	public static void main( String[] args ){
 		HeadlessServices.install( Scratch.dir( "verifycheck" ));
@@ -41,6 +41,7 @@ public class VerifyCheck {
 		checkAnUnknownHeroIsRefused( good );
 		checkTheHeaderCarriesTheScenario( good );
 		checkAnUnknownScenarioIsRefused( good );
+		checkDamageIsRecordedAndQueried();
 
 		System.exit( GateReport.report( "verification detects divergence", CHECKS ));
 	}
@@ -84,6 +85,36 @@ public class VerifyCheck {
 					+ " steps; the checks need a run long enough to alter fields in" );
 		}
 		return replay;
+	}
+
+	private static void checkDamageIsRecordedAndQueried(){
+		String where = "damage taken is recorded and queryable";
+		try {
+			EnvConfig config = new EnvConfig();
+			SPDEnv env = new SPDEnv( config, HeadlessGame.install() );
+			env.reset( "DAMAGE-CHECK", HeroClass.WARRIOR );
+			ReplayRecorder recorder = new ReplayRecorder();
+			recorder.begin( "DAMAGE-CHECK", "WARRIOR", 0, 200, config );
+			Dungeon.hero.damage( 5, new com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat());
+			recorder.end( 0, 1, env.turnsTotal(), 0, "DEMONSTRATION" );
+			File file = new File( Scratch.dir( "verifycheck" ), "damage.replay" );
+			ReplayIO.write( recorder.replay(), file );
+			Replay back = ReplayIO.readHeader( file );
+			if (!Integer.valueOf( 5 ).equals( back.damage.get( "Rat" ))){
+				fail( where, "expected Rat 5 in the damage header, got " + back.damage );
+				return;
+			}
+			if (!Integer.valueOf( 5 ).equals( back.damageTail.get( "Rat" ))){
+				fail( where, "expected Rat 5 in the final-turns damage header, got " + back.damageTail );
+				return;
+			}
+			String rendered = com.shatteredpixel.shatteredpixeldungeon.superintelligence.cli.DamageCommand.render( back, 3 );
+			if (!rendered.contains( "Rat 5" )){
+				fail( where, "the query did not report Rat 5: " + rendered );
+			}
+		} catch (Exception e){
+			fail( where, e.getClass().getSimpleName() + ": " + e.getMessage());
+		}
 	}
 
 	private static void checkAFaithfulReplayPasses( Replay source ){
