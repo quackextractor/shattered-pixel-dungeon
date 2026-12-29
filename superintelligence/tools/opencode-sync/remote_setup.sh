@@ -194,7 +194,8 @@ if ! command -v opencode >/dev/null 2>&1; then
 fi
 NPM_ROOT="/usr/local/lib/node_modules"
 [[ -x /usr/local/bin/opencode ]] || die "opencode binary missing at /usr/local/bin/opencode"
-[[ "$(opencode --version)" =~ (^|[^0-9.])v?2\.2\.7($|[^0-9.]) ]] || die "unexpected opencode version: $(opencode --version)"
+OPENCODE_VERSION="$(env XDG_CONFIG_HOME="$STAGE/xdg/config" XDG_DATA_HOME="$STAGE/xdg/data" XDG_STATE_HOME="$STAGE/xdg/state" XDG_CACHE_HOME="$STAGE/xdg/cache" opencode --version)"
+[[ "$OPENCODE_VERSION" =~ (^|[^0-9.])v?2\.2\.7($|[^0-9.]) ]] || die "unexpected opencode version: $OPENCODE_VERSION"
 if [[ ! -f "$NPM_ROOT/billion-context/dist/agent/opencode-native.js" ]]; then
   (umask 022; sudo npm install -g --prefix /usr/local billion-context@0.1.219 --no-audit --no-fund)
 fi
@@ -238,7 +239,7 @@ fi
 cp -a "$STAGE/opencode.db" "$DATA_PREP/opencode.db"
 
 cp -a "$CONFIG_PREP/opencode.jsonc" "$CONFIG_PREP/opencode.jsonc.windows-original"
-python3 - "$CONFIG_PREP/opencode.jsonc" "$ROUTER_PREP" "$CONFIG_PREP/plugins/billion-context" <<'PY'
+python3 - "$CONFIG_PREP/opencode.jsonc" "$ROUTER_TARGET" "$CONFIG_TARGET/plugins/billion-context" <<'PY'
 import json, pathlib, re, sys
 
 def strip_jsonc(text):
@@ -377,19 +378,23 @@ done
 log "prepared targets verified"
 
 log "stopping any existing service before swap"
-if command -v opencode >/dev/null 2>&1 && opencode service status >/dev/null 2>&1; then
-  OLD_SERVICE_RUNNING=1
-  opencode service stop >/dev/null || die "could not stop existing opencode service"
-  for _ in $(seq 1 15); do
-    if ! opencode service status >/dev/null 2>&1; then
-      break
+if [[ -e "$CONFIG_TARGET/service.json" || -e "$STATE_TARGET/service.json" ]]; then
+  status_out="$(opencode service status 2>&1 || true)"
+  if printf '%s' "$status_out" | grep -Eqi 'running|active|http'; then
+    OLD_SERVICE_RUNNING=1
+    opencode service stop >/dev/null || die "could not stop existing opencode service"
+    for _ in $(seq 1 15); do
+      status_out="$(opencode service status 2>&1 || true)"
+      if ! printf '%s' "$status_out" | grep -Eqi 'running|active|http'; then
+        break
+      fi
+      sleep 1
+    done
+    if printf '%s' "$status_out" | grep -Eqi 'running|active|http'; then
+      die "existing opencode service is still running"
     fi
-    sleep 1
-  done
-  if opencode service status >/dev/null 2>&1; then
-    die "existing opencode service is still running"
+    log "stopped existing opencode service"
   fi
-  log "stopped existing opencode service"
 fi
 
 for rel in "${RELS[@]}"; do
@@ -480,7 +485,7 @@ for target in "$CONFIG_TARGET" "$DATA_TARGET" "$STATE_TARGET" "$CACHE_TARGET" "$
   [[ "$(stat -c '%a' "$target")" == "700" ]] || die "permissions not 700: $target"
 done
 [[ "$(stat -c '%a' "$DATA_TARGET/opencode.db")" == "600" ]] || die "db permissions not 600"
-if find "$CONFIG_TARGET" "$DATA_TARGET" "$STATE_TARGET" -perm /022 -print -quit | grep -q .; then
+if find "$CONFIG_TARGET" "$DATA_TARGET" "$STATE_TARGET" -type f -perm /022 -print -quit | grep -q .; then
   die "group/world writable file found"
 fi
 log "permissions secure"
