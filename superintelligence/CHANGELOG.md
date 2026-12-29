@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `sync-opencode-server.bat` and `superintelligence/tools/opencode-sync/` mirror the local OpenCode config, skill router, SQLite database, auth, storage and git repo to the home server under new paths with checksums, backups, atomic swaps, rollback, loopback-only service binding and a Linux `remote_setup.sh` that installs Node, JDK 24, OpenCode 2.2.7 and billion-context. Existing server directories are never overwritten without `--replace`, and the server sync has not been run yet.
+
 ### Changed
 - The teacher plants Sungrass only at or below half health, and `RetryDiag` traces depth 24 attempts with nearby tiles, traps, plants, mobs, and waterskin volume, scores a carried Sungrass seed, and prints seed subtypes. `tacticscheck` 12, `teachercheck` 44.
 - In Demon Halls and later the teacher eats only when starving, heals on a planted Sungrass seed (throwing one beside it and stepping onto it when none is planted), throws Stone of Shock when wounded or outnumbered, and rushes stairs when critically hurt; `RetryDiag` prints seed subtypes and traces depth 22 attempts. Retry search reaches depth 24 with 17 HP on EVAL-0 (0 wins in 5000 attempts); WARRIOR 30-seed teacherdiag 6.30 (0/30 wins); `tacticscheck` 12, `teachercheck` 44.
