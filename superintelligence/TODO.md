@@ -6,6 +6,14 @@ Open work only. Done: `CHANGELOG.md`. Findings: `issues.md`. Declined or deferre
 
 > Write down these instructions exactly how I say them. Fully read the superintelligence/AGENTS.md. Use the limit-pusher skill and don't stop until you have achieved the goal. Also be efficient. Use other skills as needed, but ensure they're useful. Output of this task: An AI which can beat the game on random seed with >= 90% success rate. I also want to be able to input a specific seed into a program, that makes the AI run through it and I can watch the replay afterwards. It should also first told me if the AI beat the game on that seed. Also accept multiple seeds and a random seed button, random success seed, random fail seed. I also want an export to video button with advanced quality and format settings. For that program use the design iteration pipeline for good UI-UX. The program is the second part of the goal so don't load the UI-UX pipeline right away, only load skills when you're about to use them.
 
+## Progress snapshot (2026-12-20)
+
+- Part 1 goal (>=90% random-seed full-game win rate): not achieved. Handcrafted teacher baseline 0/180 wins at ~5.5-6.5 average depth. `RetryDiag` beam reaches depth 24 with EVAL-0 at epsilon 0.03 (3000 attempts, ~62s) but 0 full-game wins.
+- Latest commits: `42b9e5bd5` depth-24 diagnostics and Sungrass half-health use; `68b442617` Sungrass healing and Demon Halls stair rush; `9600061df` Dwarf King crown and class armor abilities; `5fcd6d898` replay damage-source logging and query; `83750eb13` Dwarf King barrier targeting.
+- Current blockers: depth-24 low-HP exploration deaths (14-17 HP, empty waterskin, sleeping mobs, no adjacent trap); Dwarf King phase-2 shield/summon handling; food/healing exhaustion in Demon Halls; no attempt has reached depth 25 / Yog-Dzewa.
+- Gates green at HEAD: `tacticscheck` 12/12, `teachercheck` 44/44, pre-commit `verifyall` passed.
+- Part 2 seed-runner UI/video-export program: not started; queued after Part 1 stabilizes.
+
 ## Realistic throughput goal (2026-12-14)
 
 Revised from 220K turns/s (100x the old CPU baseline) after measuring the actual floor.
