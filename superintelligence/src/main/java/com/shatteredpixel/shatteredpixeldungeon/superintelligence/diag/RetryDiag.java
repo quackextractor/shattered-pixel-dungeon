@@ -90,7 +90,9 @@ public final class RetryDiag {
 		int trace22Used = -1;
 		int trace24Used = -1;
 		int trace25Used = -1;
+		int trace24HighUsed = -1;
 		boolean dkTraced = false;
+		boolean mapPrinted = false;
 		for (int used = 0; used < attempts; used++){
 			if (beam.isEmpty()) break;
 			beam.sort( (a,b) -> Integer.compare( b.score, a.score ));
@@ -124,16 +126,19 @@ public final class RetryDiag {
 					: traceUsed.equals( "depth22" ) ? used == trace22Used
 					: traceUsed.equals( "depth24" ) ? used == trace24Used
 					: traceUsed.equals( "depth25" ) ? used == trace25Used
+					: traceUsed.equals( "depth24high" ) ? used == trace24HighUsed
 					: traceUsed.equals( Integer.toString( used )));
 			if (trace && traceUsed != null && traceUsed.equals( "dk20" )) dkTraced = true;
 			DescentBot bot = new DescentBot();
 			Random rnd = new Random( 0x9E3779B97F4A7C15L * ( used + 1 ) + seed.hashCode() );
 			boolean gearDone = false;
+			boolean healed24 = false;
+		boolean healed25 = false;
 			while (env.running()){
 				int turns = env.turnsTotal();
 				if (Dungeon.hero != null && Dungeon.hero.isAlive()
 						&& (Dungeon.depth != previousDepth
-						|| (turns != lastTurn && turns % (Dungeon.depth >= 20 ? 10 : 50) == 0))){
+						|| (turns != lastTurn && turns % (Dungeon.depth >= 24 ? 2 : Dungeon.depth >= 20 ? 10 : 50) == 0))){
 					previousDepth = Dungeon.depth;
 					lastTurn = turns;
 					Entry added = consider( beam, env, bestScore );
@@ -145,13 +150,23 @@ public final class RetryDiag {
 						System.out.flush();
 					}
 				}
+				if (!healed24 && Dungeon.depth == 24 && "true".equals( System.getenv( "SPD_RETRY_HEAL24" ) )
+						&& Dungeon.hero != null){ Dungeon.hero.HP = Dungeon.hero.HT; healed24 = true; }
+				if (!healed25 && Dungeon.depth == 25 && "true".equals( System.getenv( "SPD_RETRY_HEAL25" ) )
+						&& Dungeon.hero != null){ Dungeon.hero.HP = Dungeon.hero.HT; healed25 = true; }
+				if (Dungeon.depth == 24 && !Dungeon.bossLevel() && "true".equals( System.getenv( "SPD_REVEAL24" ) )
+						&& Dungeon.level.mapped != null){
+					java.util.Arrays.fill( Dungeon.level.visited, true );
+					java.util.Arrays.fill( Dungeon.level.mapped, true );
+				}
 				if (traceUsed != null && traceUsed.equals( "depth21" ) && trace21Used < 0 && Dungeon.depth >= 21) trace21Used = used;
 				if (traceUsed != null && traceUsed.equals( "depth22" ) && trace22Used < 0 && Dungeon.depth >= 22) trace22Used = used;
 				if (traceUsed != null && traceUsed.equals( "depth24" ) && trace24Used < 0 && Dungeon.depth >= 24) trace24Used = used;
 				if (traceUsed != null && traceUsed.equals( "depth25" ) && trace25Used < 0 && Dungeon.depth >= 25) trace25Used = used;
+				if (traceUsed != null && traceUsed.equals( "depth24high" ) && trace24HighUsed < 0 && Dungeon.depth == 24 && Dungeon.hero.HP >= 25) trace24HighUsed = used;
 				int[] secondary = new int[ 1 ];
 				Action action = bot.act( env, secondary );
-				if ((trace || (traceUsed != null && traceUsed.equals( "depth21" ) && used == trace21Used) || (traceUsed != null && traceUsed.equals( "depth22" ) && used == trace22Used) || (traceUsed != null && traceUsed.equals( "depth24" ) && used == trace24Used) || (traceUsed != null && traceUsed.equals( "depth25" ) && used == trace25Used)) && Dungeon.depth >= 15 && Dungeon.hero != null){
+				if ((trace || (traceUsed != null && traceUsed.equals( "depth21" ) && used == trace21Used) || (traceUsed != null && traceUsed.equals( "depth22" ) && used == trace22Used) || (traceUsed != null && traceUsed.equals( "depth24" ) && used == trace24Used) || (traceUsed != null && traceUsed.equals( "depth25" ) && used == trace25Used) || (traceUsed != null && traceUsed.equals( "depth24high" ) && used == trace24HighUsed)) && Dungeon.depth >= 15 && Dungeon.hero != null){
 					if (turns == 5164 && "true".equals( System.getenv( "SPD_DEBUG_MAP" ) )){
 						for (int y = 12; y < 40; y++){
 							StringBuilder row = new StringBuilder();
@@ -172,6 +187,33 @@ public final class RetryDiag {
 						gearDone = true;
 						Hero h = Dungeon.hero;
 						if (Dungeon.depth >= 24){
+							StringBuilder ex = new StringBuilder( "EXITS exit=" + Dungeon.level.exit() + " entrance=" + Dungeon.level.entrance() + " known=" + Travel.known( Dungeon.level, Dungeon.level.exit()));
+							for (com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition tr : Dungeon.level.transitions){
+								ex.append( ' ' ).append( tr.type ).append( '@' ).append( tr.cell()).append( ':' ).append( Travel.known( Dungeon.level, tr.cell()));
+							}
+							System.out.println( ex );
+							if ("true".equals( System.getenv( "SPD_RETRY_MAP24" ) )){
+								int exit = Dungeon.level.exit();
+								int ent = Dungeon.level.entrance();
+								int hpos = Dungeon.hero.pos;
+								for (int y = 0; y < Dungeon.level.height(); y++){
+									StringBuilder row = new StringBuilder();
+									for (int x = 0; x < Dungeon.level.width(); x++){
+										int c = x + y * Dungeon.level.width();
+										char t;
+										if (c == hpos) t = '@';
+										else if (c == exit) t = '>';
+										else if (c == ent) t = '<';
+										else if (Dungeon.level.water[ c ]) t = '~';
+										else if (Dungeon.level.pit[ c ]) t = '_';
+										else if (!Dungeon.level.passable[ c ]) t = '#';
+										else if (!Travel.known( Dungeon.level, c )) t = '?';
+										else t = '.';
+										row.append( t );
+									}
+									System.out.println( "M " + row );
+								}
+							}
 							StringBuilder near = new StringBuilder( "NEAR" );
 							for (int d : PathFinder.NEIGHBOURS8){
 								int c = h.pos + d;
@@ -215,6 +257,35 @@ public final class RetryDiag {
 						int tc = env.mapper().targetCell( secondary[ 0 ] );
 						Mob tm = Dungeon.level.findMob( tc );
 						slotInfo += " targetCell=" + tc + " targetMob=" + (tm == null ? "null" : tm.getClass().getSimpleName() + "@" + tm.pos + ":" + tm.alignment + ":" + tm.state.getClass().getSimpleName());
+					}
+					if (Dungeon.depth == 24 && !mapPrinted){
+						mapPrinted = true;
+						int w = Dungeon.level.width();
+						for (int y = 0; y < Dungeon.level.height(); y++){
+							StringBuilder row = new StringBuilder();
+							for (int x = 0; x < w; x++){
+								int c = x + y * w;
+								Char oc = com.shatteredpixel.shatteredpixeldungeon.actors.Actor.findChar( c );
+								char tile;
+								if (oc == Dungeon.hero) tile = '@';
+								else if (oc != null && oc.alignment == Char.Alignment.ENEMY) tile = 'm';
+								else if (c == Dungeon.level.exit()) tile = 'E';
+								else if (c == Dungeon.level.entrance()) tile = 'I';
+								else if (!Dungeon.level.passable[ c ]) tile = '#';
+								else if (!com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Travel.known( Dungeon.level, c )) tile = '?';
+								else if (Dungeon.level.water[ c ]) tile = '~';
+								else tile = '.';
+								row.append( tile );
+							}
+							System.out.println( "MAP24 " + y + " " + row );
+						}
+						System.out.flush();
+					}
+					if (Dungeon.depth >= 24){
+						StringBuilder d25 = new StringBuilder( "D" + Dungeon.depth + " mobs" );
+						for (Mob m : Dungeon.level.mobs) if (m.isAlive()) d25.append( ' ' ).append( m.getClass().getSimpleName()).append( '@').append( m.pos ).append( ':' ).append( m.HP ).append( '/' ).append( m.HT ).append( ':' ).append( m.state );
+						d25.append( " vis=" ).append( Dungeon.hero.visibleEnemies()).append( " root=" ).append( Dungeon.hero.rooted).append( " para=" ).append( Dungeon.hero.paralysed);
+						System.out.println( d25 );
 					}
 					System.out.printf( "T%d used=%d mode=%s turn=%d hp=%d/%d pos=%d gold=%d act=%s%s %s%n", 0, used, env.mode(), turns,
 							Dungeon.hero.HP, Dungeon.hero.HT, Dungeon.hero.pos, Dungeon.gold, action, slotInfo, sb );
@@ -327,7 +398,8 @@ public final class RetryDiag {
 		if (hero.belongings.artifact() != null) resources += 30000 + hero.belongings.artifact().level() * 10000;
 		resources += hero.lvl * 30000 + hero.HT * 500;
 		int score = Dungeon.depth * 10000000 + hero.HP * 10000 / Math.max( 1, hero.HT ) * 10
-				+ boss * 100 + shieldProgress + Math.min( visited, 2000 ) * 5 + resources;
+				+ boss * 100 + shieldProgress + Math.min( visited, 2000 ) * 5
+				+ (Dungeon.depth >= 24 ? resources * 5 : resources);
 		if (Dungeon.depth >= 24) score += hero.HP * 50000;
 		else if (Dungeon.depth >= 20) score += hero.HP * 5000;
 		Entry candidate = new Entry( StateSnapshot.capture( env ), score, Dungeon.depth, hero.HP, env.turnsTotal());
@@ -337,7 +409,7 @@ public final class RetryDiag {
 			if (e.depth == candidate.depth && (worstSame == null || e.score < worstSame.score)) worstSame = e;
 			if (e.depth == candidate.depth) same++;
 		}
-		if (same >= (Dungeon.depth >= 20 ? 24 : 12)){
+		if (same >= (Dungeon.depth >= 24 ? 36 : Dungeon.depth >= 20 ? 24 : 12)){
 			if (score > worstSame.score){
 				beam.remove( worstSame );
 				beam.add( candidate );

@@ -8,6 +8,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bleeding;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Blindness;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Burning;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Levitation;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MagicImmune;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MindVision;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Ooze;
@@ -43,6 +44,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.food.Blandfruit;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfLevitation;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfStrength;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfIdentify;
@@ -97,6 +99,9 @@ public final class DescentBot {
 	private final int[] labelSecondary = new int[ 1 ];
 	private boolean dropping;
 	private Level preyLevel;
+	private Level lateLevel;
+	private int lateTarget = -1;
+	private final java.util.BitSet lateVisited = new java.util.BitSet();
 	private Mob preyTarget;
 	private Level searchLevel;
 	private int searchTarget = -1;
@@ -345,6 +350,11 @@ public final class DescentBot {
 				return useAt( improve );
 			}
 		}
+		if (noEnemies && Dungeon.depth >= 24 && !Dungeon.bossLevel() && legal( mask, Action.USE )
+				&& hero.buff( Levitation.class ) == null){
+			int lev = levitationSlot( env );
+			if (lev >= 0) return useAt( lev );
+		}
 		if (legal( mask, Action.USE )){
 			int defense = CombatItems.defensiveSlot( env );
 			if (defense >= 0) return useAt( defense );
@@ -358,6 +368,13 @@ public final class DescentBot {
 		}
 		if (Dungeon.depth >= 21 && !Dungeon.bossLevel() && hero.HP * 3 <= hero.HT
 				&& legal( mask, Action.TRAVEL_STAIRS )) return Action.TRAVEL_STAIRS;
+		if (legal( mask, Action.USE )){
+			CombatItems.Throw early = CombatItems.earlySlot( env );
+			if (early != null){
+				throwTarget = early.target;
+				return useAt( early.slot );
+			}
+		}
 		int ranged = rangedSlot( env );
 		Action tactic = tactics.act( mask, ranged >= 0 && legal( mask, Action.USE ) );
 		tacticStep = tactic;
@@ -429,9 +446,80 @@ public final class DescentBot {
 		tacticStep = shopping.step( mask );
 		if (tacticStep == null) tacticStep = Tactics.unlock( mask );
 		if (tacticStep != null) return tacticStep;
+		if (noEnemies){
+			Action sweep = lateExplore( mask );
+			if (sweep != null) return sweep;
+		}
 		Action calmly = calmStep( mask, calm, fed, noEnemies );
 		huntStep = calmly != null ? calmly : hunt( mask );
 		return huntStep;
+	}
+
+	private Action lateExplore( float[] mask ){
+		if (Dungeon.depth < 24 || Dungeon.bossLevel()) return null;
+		Level level = Dungeon.level;
+		Hero hero = Dungeon.hero;
+		if (lateLevel != level){
+			lateLevel = level;
+			lateVisited.clear();
+			lateTarget = -1;
+		}
+		lateVisited.set( hero.pos );
+		if (Travel.known( level, level.exit() ) && legal( mask, Action.TRAVEL_STAIRS )) return Action.TRAVEL_STAIRS;
+		boolean[] walk = Travel.passThroughView( level );
+		for (Mob mob : level.mobs){
+			if (mob.isAlive() && mob.alignment == Char.Alignment.ENEMY) walk[ mob.pos ] = false;
+		}
+		for (int tries = 0; tries < 4; tries++){
+			PathFinder.buildDistanceMap( hero.pos, walk );
+			if (lateTarget >= 0 && (lateTarget == hero.pos || lateVisited.get( lateTarget )
+					|| lateTarget >= level.length() || !Travel.known( level, lateTarget )
+					|| PathFinder.distance[ lateTarget ] == Integer.MAX_VALUE)) lateTarget = -1;
+			if (lateTarget < 0){
+				boolean[] hazard = Travel.hazards( level );
+				int w = level.width();
+				int ex = level.entrance() % w, ey = level.entrance() / w;
+				int bestEdge = -1, bestDist = Integer.MAX_VALUE;
+				for (int pass = 0; pass < 2 && lateTarget < 0; pass++){
+					for (int c = 0; c < level.length(); c++){
+						if (c == hero.pos || hazard[ c ] || lateVisited.get( c ) || !Travel.known( level, c )
+								|| !level.passable[ c ] || PathFinder.distance[ c ] == Integer.MAX_VALUE) continue;
+						if (pass == 0 && !frontierCell( level, c )) continue;
+						int edge = Math.abs( c % w - ex ) + Math.abs( c / w - ey );
+						if (lateTarget < 0 || edge > bestEdge || (edge == bestEdge && PathFinder.distance[ c ] < bestDist)){
+							lateTarget = c;
+							bestEdge = edge;
+							bestDist = PathFinder.distance[ c ];
+						}
+					}
+				}
+			}
+			if (lateTarget < 0) return null;
+			int step = PathFinder.getStep( hero.pos, lateTarget, walk );
+			if (System.getenv( "SPD_TRACE_LATE" ) != null)
+				System.out.println( "LE hero=" + hero.pos + " target=" + lateTarget + " step=" + step + " dist=" + PathFinder.distance[ lateTarget ] );
+			if (step < 0 || !level.adjacent( hero.pos, step )){
+				lateTarget = -1;
+				continue;
+			}
+			Action move = toward( mask, hero.pos, step );
+			if (move != null) return move;
+			lateVisited.set( lateTarget );
+			lateTarget = -1;
+		}
+		return null;
+	}
+
+	private static boolean frontierCell( Level level, int cell ){
+		int w = level.width();
+		for (int dy = -1; dy <= 1; dy++){
+			for (int dx = -1; dx <= 1; dx++){
+				if (dx == 0 && dy == 0) continue;
+				int n = cell + dx + dy * w;
+				if (n >= 0 && n < level.length() && !Travel.known( level, n )) return true;
+			}
+		}
+		return false;
 	}
 
 	private Action calmStep( float[] mask, boolean calm, boolean fed, boolean noEnemies ){
@@ -439,6 +527,10 @@ public final class DescentBot {
 		if (calm && Dungeon.bossLevel() && hero.HP < hero.HT) return Action.REST;
 		if (calm && Dungeon.bossLevel( Dungeon.depth + 1 ) && hero.HP < hero.HT) return Action.REST;
 		if (calm && hero.HP * 10 < hero.HT * (fed ? 9 : 6)) return Action.REST;
+		if (Dungeon.depth >= 24 && !Dungeon.bossLevel() && (hero.isStarving() || hero.HP * 2 <= hero.HT)){
+			if (legal( mask, Action.TRAVEL_STAIRS )) return Action.TRAVEL_STAIRS;
+			if (legal( mask, Action.TRAVEL_EXPLORE )) return Action.TRAVEL_EXPLORE;
+		}
 		if (noEnemies && legal( mask, Action.TRAVEL_ITEM )) return Action.TRAVEL_ITEM;
 		if (noEnemies && legal( mask, Action.TRAVEL_EXPLORE )) return Action.TRAVEL_EXPLORE;
 		return noEnemies && legal( mask, Action.TRAVEL_STAIRS ) ? Action.TRAVEL_STAIRS : null;
@@ -575,6 +667,10 @@ public final class DescentBot {
 			if (approach != null) return approach;
 		}
 		if (Dungeon.depth >= 21 && !Dungeon.bossLevel() && legal( mask, Action.TRAVEL_STAIRS )) return Action.TRAVEL_STAIRS;
+		if (Dungeon.depth >= 24 && !Dungeon.bossLevel()){
+			if (legal( mask, Action.TRAVEL_ITEM )) return Action.TRAVEL_ITEM;
+			if (legal( mask, Action.TRAVEL_EXPLORE )) return Action.TRAVEL_EXPLORE;
+		}
 		Mob prey = prey( level, hero );
 		if (prey != null){
 			int step = PathFinder.getStep( hero, prey.pos, Travel.passThroughView( level ) );
@@ -608,7 +704,7 @@ public final class DescentBot {
 
 	private static Action bossRush( float[] mask ){
 		Hero hero = Dungeon.hero;
-		if (hero.rooted) return null;
+		if (hero.rooted || foeBeside()) return null;
 		Mob boss = null;
 		for (Mob mob : Dungeon.level.mobs){
 			if (mob instanceof YogDzewa && mob.isAlive() && !Tactics.invulnerable( mob )){
@@ -873,6 +969,17 @@ public final class DescentBot {
 		if (!threatened) return Dungeon.depth >= 25 && Dungeon.bossLevel() && hero.isStarving() && hero.HP * 5 <= hero.HT * 2;
 		return dying() || (hero.HP * 5 <= hero.HT * 2 && (foeBeside() || threats >= 2))
 				|| (hero.HP * 2 <= hero.HT && adjacent >= 2);
+	}
+
+	private static int levitationSlot( SPDEnv env ){
+		float[] mask = env.slotMask();
+		java.util.ArrayList<Item> slots = env.mapper().slots();
+		int n = Math.min( mask.length, slots.size() );
+		for (int i = 0; i < n; i++){
+			Item item = slots.get( i );
+			if (mask[ i ] > 0.5f && item instanceof PotionOfLevitation && ((Potion) item).isKnown()) return i;
+		}
+		return -1;
 	}
 
 	private static int healSlot( SPDEnv env ){
@@ -1256,7 +1363,7 @@ public final class DescentBot {
 		if (slot < 0) return -1;
 		if (ability instanceof Endure){
 			if (hero.buff( Endure.EndureTracker.class ) != null) return -1;
-			if (foeBeside() && (bossHunting() || hero.HP * 3 <= hero.HT * 2)) return slot;
+			if (foeBeside() && (bossHunting() || hero.HP * 3 <= hero.HT * 2 || Dungeon.depth >= 24)) return slot;
 			return -1;
 		}
 		if (ability instanceof com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.mage.ElementalBlast

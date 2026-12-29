@@ -41,6 +41,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfRage;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTeleportation;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTerror;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.ScrollOfPsionicBlast;
+import com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfFlock;
 import com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfShock;
 import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.SPDEnv;
@@ -92,6 +93,62 @@ final class CombatItems {
 			if (score > bestScore){
 				bestScore = score;
 				best = new Throw( i, target, gas );
+			}
+		}
+		return best;
+	}
+
+	static Throw earlySlot( SPDEnv env ){
+		Hero hero = Dungeon.hero;
+		if (Dungeon.depth != 24) return null;
+		float[] mask = env.slotMask();
+		ArrayList< Item > slots = env.mapper().slots();
+		int n = Math.min( mask.length, slots.size() );
+		for (int i = 0; i < n; i++){
+			Item item = slots.get( i );
+			if (mask[ i ] < 0.5f || !(item instanceof StoneOfShock)) continue;
+			Mob target = earlyTarget( hero, 3, 5 );
+			if (target != null) return new Throw( i, target, false );
+		}
+		for (int i = 0; i < n; i++){
+			Item item = slots.get( i );
+			if (mask[ i ] < 0.5f || !(item instanceof StoneOfFlock)) continue;
+			Mob target = flockTarget( hero );
+			if (target != null) return new Throw( i, target, false );
+		}
+		return null;
+	}
+
+	private static Mob earlyTarget( Hero hero, int minDist, int maxDist ){
+		Mob best = null;
+		int bestDist = Integer.MAX_VALUE;
+		int count = hero.visibleEnemies();
+		for (int i = 0; i < count; i++){
+			Mob mob = hero.visibleEnemy( i );
+			if (!hostile( mob )) continue;
+			int dist = Dungeon.level.distance( hero.pos, mob.pos );
+			if (dist < minDist || dist > maxDist) continue;
+			if (new Ballistica( hero.pos, mob.pos, Ballistica.PROJECTILE ).collisionPos != mob.pos) continue;
+			if (dist < bestDist){
+				bestDist = dist;
+				best = mob;
+			}
+		}
+		return best;
+	}
+
+	private static Mob flockTarget( Hero hero ){
+		Mob best = null;
+		int bestDist = Integer.MAX_VALUE;
+		int count = hero.visibleEnemies();
+		for (int i = 0; i < count; i++){
+			Mob mob = hero.visibleEnemy( i );
+			if (!hostile( mob )) continue;
+			int dist = Dungeon.level.distance( hero.pos, mob.pos );
+			if (dist < 1 || dist > 8) continue;
+			if (dist < bestDist){
+				bestDist = dist;
+				best = mob;
 			}
 		}
 		return best;
@@ -153,6 +210,9 @@ final class CombatItems {
 		}
 		if (item instanceof StoneOfShock){
 			return distance >= 3;
+		}
+		if (item instanceof StoneOfFlock){
+			return distance >= 1;
 		}
 		if (item instanceof PotionOfLiquidFlame){
 			return distance >= 3 && chebyshev( hero.pos, mob.pos ) >= 2;

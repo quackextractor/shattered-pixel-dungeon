@@ -164,6 +164,7 @@ public final class Tactics {
 		for (int i = 0; i < visible; i++){
 			Mob mob = hero.visibleEnemy( i );
 			if (!mob.isAlive() || leftAlone( mob ) || invulnerable( mob )) continue;
+			if (Dungeon.depth >= 24 && mob.state.getClass().getSimpleName().equals( "Sleeping" )) continue;
 			if (mob instanceof DM300 && ((DM300) mob).isSupercharged()) continue;
 			if (mob instanceof Pylon && mob.state == mob.HUNTING && pylon == null) pylon = mob;
 			if (mob instanceof DwarfKing && mob.buff( DwarfKing.DKBarrior.class ) != null) continue;
