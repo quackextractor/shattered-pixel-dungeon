@@ -35,6 +35,7 @@ import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.SPDEnv;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.StateSnapshot;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Travel;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.headless.HeadlessGame;
+import com.shatteredpixel.shatteredpixeldungeon.superintelligence.policy.CombatLookahead;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.policy.DescentBot;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.reward.RewardModel;
 
@@ -52,6 +53,7 @@ public final class RetryDiag {
 		HeroClass hero = HeroClass.valueOf( args[ 1 ].toUpperCase() );
 		String seed = args[ 2 ];
 		float epsilon = args.length > 3 ? Float.parseFloat( args[ 3 ] ) : 0.02f;
+		CombatLookahead.enabled = "1".equals( System.getenv( "SPD_RETRY_LOOKAHEAD" ));
 		CliOptions options = CliOptions.parse( Arrays.copyOfRange( args, 4, args.length ));
 		Cli.boot( options );
 		EnvConfig config = Cli.configFor( options );
@@ -87,6 +89,7 @@ public final class RetryDiag {
 		int trace21Used = -1;
 		int trace22Used = -1;
 		int trace24Used = -1;
+		int trace25Used = -1;
 		boolean dkTraced = false;
 		for (int used = 0; used < attempts; used++){
 			if (beam.isEmpty()) break;
@@ -120,6 +123,7 @@ public final class RetryDiag {
 					: traceUsed.equals( "depth21" ) ? used == trace21Used
 					: traceUsed.equals( "depth22" ) ? used == trace22Used
 					: traceUsed.equals( "depth24" ) ? used == trace24Used
+					: traceUsed.equals( "depth25" ) ? used == trace25Used
 					: traceUsed.equals( Integer.toString( used )));
 			if (trace && traceUsed != null && traceUsed.equals( "dk20" )) dkTraced = true;
 			DescentBot bot = new DescentBot();
@@ -144,9 +148,10 @@ public final class RetryDiag {
 				if (traceUsed != null && traceUsed.equals( "depth21" ) && trace21Used < 0 && Dungeon.depth >= 21) trace21Used = used;
 				if (traceUsed != null && traceUsed.equals( "depth22" ) && trace22Used < 0 && Dungeon.depth >= 22) trace22Used = used;
 				if (traceUsed != null && traceUsed.equals( "depth24" ) && trace24Used < 0 && Dungeon.depth >= 24) trace24Used = used;
+				if (traceUsed != null && traceUsed.equals( "depth25" ) && trace25Used < 0 && Dungeon.depth >= 25) trace25Used = used;
 				int[] secondary = new int[ 1 ];
 				Action action = bot.act( env, secondary );
-				if ((trace || (traceUsed != null && traceUsed.equals( "depth21" ) && used == trace21Used) || (traceUsed != null && traceUsed.equals( "depth22" ) && used == trace22Used) || (traceUsed != null && traceUsed.equals( "depth24" ) && used == trace24Used)) && Dungeon.depth >= 15 && Dungeon.hero != null){
+				if ((trace || (traceUsed != null && traceUsed.equals( "depth21" ) && used == trace21Used) || (traceUsed != null && traceUsed.equals( "depth22" ) && used == trace22Used) || (traceUsed != null && traceUsed.equals( "depth24" ) && used == trace24Used) || (traceUsed != null && traceUsed.equals( "depth25" ) && used == trace25Used)) && Dungeon.depth >= 15 && Dungeon.hero != null){
 					if (turns == 5164 && "true".equals( System.getenv( "SPD_DEBUG_MAP" ) )){
 						for (int y = 12; y < 40; y++){
 							StringBuilder row = new StringBuilder();
@@ -211,8 +216,8 @@ public final class RetryDiag {
 						Mob tm = Dungeon.level.findMob( tc );
 						slotInfo += " targetCell=" + tc + " targetMob=" + (tm == null ? "null" : tm.getClass().getSimpleName() + "@" + tm.pos + ":" + tm.alignment + ":" + tm.state.getClass().getSimpleName());
 					}
-					System.out.printf( "T%d used=%d mode=%s turn=%d hp=%d/%d pos=%d act=%s%s %s%n", 0, used, env.mode(), turns,
-							Dungeon.hero.HP, Dungeon.hero.HT, Dungeon.hero.pos, action, slotInfo, sb );
+					System.out.printf( "T%d used=%d mode=%s turn=%d hp=%d/%d pos=%d gold=%d act=%s%s %s%n", 0, used, env.mode(), turns,
+							Dungeon.hero.HP, Dungeon.hero.HT, Dungeon.hero.pos, Dungeon.gold, action, slotInfo, sb );
 					StringBuilder inv = new StringBuilder();
 					float[] sm = new float[ 64 ];
 					env.mapper().slotMask( sm );
@@ -323,7 +328,8 @@ public final class RetryDiag {
 		resources += hero.lvl * 30000 + hero.HT * 500;
 		int score = Dungeon.depth * 10000000 + hero.HP * 10000 / Math.max( 1, hero.HT ) * 10
 				+ boss * 100 + shieldProgress + Math.min( visited, 2000 ) * 5 + resources;
-		if (Dungeon.depth >= 20) score += hero.HP * 5000;
+		if (Dungeon.depth >= 24) score += hero.HP * 50000;
+		else if (Dungeon.depth >= 20) score += hero.HP * 5000;
 		Entry candidate = new Entry( StateSnapshot.capture( env ), score, Dungeon.depth, hero.HP, env.turnsTotal());
 		Entry worstSame = null;
 		int same = 0;

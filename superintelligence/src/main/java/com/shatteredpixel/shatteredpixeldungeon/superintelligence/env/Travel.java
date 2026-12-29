@@ -21,6 +21,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
 import com.shatteredpixel.shatteredpixeldungeon.levels.CavesBossLevel.PylonEnergy;
 import com.shatteredpixel.shatteredpixeldungeon.items.Dewdrop;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
+import com.shatteredpixel.shatteredpixeldungeon.items.Waterskin;
 import com.shatteredpixel.shatteredpixeldungeon.items.keys.CrystalKey;
 import com.shatteredpixel.shatteredpixeldungeon.items.keys.GoldenKey;
 import com.shatteredpixel.shatteredpixeldungeon.items.keys.WornKey;
@@ -189,11 +190,16 @@ public final class Travel {
 	}
 
 	private static boolean collectable( Heap heap ){
-		if (keyed( heap )) return !(heap.peek() instanceof Dewdrop);
+		if (heap.peek() instanceof Dewdrop){
+			if (Dungeon.hero == null || Dungeon.depth < 20) return false;
+			Waterskin skin = Dungeon.hero.belongings.getItem( Waterskin.class );
+			return skin != null && !skin.isFull();
+		}
+		if (keyed( heap )) return true;
 		if (rules >= 4 && heap.type == Heap.Type.SKELETON) return false;
 		if (heap.type != Heap.Type.HEAP && heap.type != Heap.Type.CHEST && heap.type != Heap.Type.SKELETON
 				&& heap.type != Heap.Type.REMAINS) return false;
-		return !(heap.peek() instanceof Dewdrop);
+		return true;
 	}
 
 	private static int item(){
@@ -216,6 +222,7 @@ public final class Travel {
 				built = true;
 			}
 			if (PathFinder.distance[ heap.pos ] == Integer.MAX_VALUE) continue;
+			if (heap.peek() instanceof Dewdrop && PathFinder.distance[ heap.pos ] > 8) continue;
 			if (best < 0 || PathFinder.distance[ heap.pos ] < PathFinder.distance[ best ]) best = heap.pos;
 		}
 		return best;

@@ -46,7 +46,7 @@ public final class Tactics {
 	static final int CHARGE_LINE = Ballistica.STOP_TARGET | Ballistica.STOP_SOLID | Ballistica.IGNORE_SOFT_SOLID;
 	private static final int LURE_STEPS = 12;
 	private static final int UNCORNER_STEPS = 8;
-	private static final int DOUSE_REACH = 8;
+	private static final int DOUSE_REACH = 32;
 
 	private Level danceLevel;
 	private final BitSet usedDoors = new BitSet();

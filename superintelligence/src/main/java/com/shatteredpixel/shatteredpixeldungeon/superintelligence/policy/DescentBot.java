@@ -355,7 +355,8 @@ public final class DescentBot {
 		if (tactic != null) return tactic;
 		if (ClassKit.staffBlowTarget( hero ) != null && ranged >= 0 && legal( mask, Action.USE )) return useAt( ranged );
 		if (ranged >= 0 && shootable() == null && adjacentWandTarget() != null && legal( mask, Action.USE )) return useAt( ranged );
-		tacticStep = attack( mask );
+		tacticStep = CombatLookahead.applicable() ? CombatLookahead.choose( env, mask ) : null;
+		if (tacticStep == null) tacticStep = attack( mask );
 		if (tacticStep == null && foeBeside() && legal( mask, Action.WAIT )) tacticStep = Action.WAIT;
 		if (tacticStep != null) return tacticStep;
 		Mob pylon = bossTarget();

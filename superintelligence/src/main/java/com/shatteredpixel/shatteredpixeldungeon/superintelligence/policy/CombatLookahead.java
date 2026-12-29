@@ -2,6 +2,7 @@ package com.shatteredpixel.shatteredpixeldungeon.superintelligence.policy;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Burning;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
@@ -15,25 +16,34 @@ import com.watabou.utils.PathFinder;
 import java.util.HashMap;
 import java.util.HashSet;
 
-final class CombatLookahead {
+public final class CombatLookahead {
 
 	private static final double DEATH = -1e12;
 	private static final double VICTORY = 1e12;
 
+	public static boolean enabled = true;
+
 	private CombatLookahead(){}
 
 	static boolean applicable(){
+		if (!enabled) return false;
 		Hero hero = Dungeon.hero;
 		if (hero == null || !hero.isAlive()) return false;
 		int count = hero.visibleEnemies();
+		int adjacent = 0;
+		boolean boss = false;
 		for (int i = 0; i < count; i++){
 			Mob mob = hero.visibleEnemy( i );
 			if (!mob.isAlive() || Tactics.leftAlone( mob ) || Tactics.invulnerable( mob )) continue;
+			if (mob.state != mob.HUNTING) continue;
 			if (mob instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300
 					&& ((com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300) mob).isSupercharged()) continue;
-			if (Dungeon.level.adjacent( mob.pos, hero.pos )) return true;
+			if (Dungeon.level.adjacent( mob.pos, hero.pos )){
+				adjacent++;
+				if (mob.hasProperty( Char.Property.BOSS )) boss = true;
+			}
 		}
-		return false;
+		return adjacent >= 2 || (adjacent >= 1 && (hero.HP * 2 <= hero.HT || boss));
 	}
 
 	static Action choose( SPDEnv env, float[] mask ){
@@ -43,6 +53,7 @@ final class CombatLookahead {
 		float[] allowed = mask.clone();
 		HashMap<Integer, Mobs.Info> base = snapshotMobs();
 		StateSnapshot state = StateSnapshot.capture( env );
+		Action preferred = Tactics.strike( allowed );
 		Action best = null;
 		double bestScore = Double.NEGATIVE_INFINITY;
 		try {
@@ -52,7 +63,7 @@ final class CombatLookahead {
 				env.step( action, 0 );
 				double score = value( env, base, baseHp, baseHt );
 				if (action == Action.WAIT || action == Action.SEARCH) score -= 0.5;
-				if (score > bestScore){
+				if (score > bestScore || (score == bestScore && action == preferred)){
 					bestScore = score;
 					best = action;
 				}
@@ -111,19 +122,18 @@ final class CombatLookahead {
 			Mobs.Info info = base.get( mob.id());
 			if (info != null){
 				int dealt = Math.max( 0, info.hp - mob.HP );
-				if (dealt > 0) score += 450.0 * dealt / Math.max( 1, info.ht );
+				if (dealt > 0){
+					score += 15.0 * dealt;
+					if (mob instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Necromancer) score += 300;
+				}
 				if (info.hostile){
 					int distance = Dungeon.level.distance( hero.pos, mob.pos );
 					if (distance < nearest) nearest = distance;
-					if (distance == 1) score -= 110;
-					else if (distance == 2) score -= 28;
-					else if (distance == 3) score -= 6;
 				}
 			} else if (!Tactics.leftAlone( mob )){
 				score -= 350.0 * mob.HP / Math.max( 1, mob.HT );
 				int distance = Dungeon.level.distance( hero.pos, mob.pos );
 				if (distance < nearest) nearest = distance;
-				if (distance <= 2) score -= 80;
 			}
 		}
 		for (java.util.Map.Entry<Integer, Mobs.Info> entry : base.entrySet()){
