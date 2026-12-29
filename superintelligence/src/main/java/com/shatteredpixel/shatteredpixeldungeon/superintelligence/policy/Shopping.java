@@ -7,7 +7,16 @@ import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHaste;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfInvisibility;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfEarthenArmor;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfShielding;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfMirrorImage;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.ScrollOfPsionicBlast;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTeleportation;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTerror;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfUpgrade;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Action;
@@ -35,8 +44,17 @@ final class Shopping {
 			return rations < RATIONS_WANTED ? 0 : -1;
 		}
 		if (item instanceof PotionOfHealing) return 1;
-		if (item instanceof Armor) return DescentBot.betterArmor( (Armor) item, hero ) ? 2 : -1;
-		if (item instanceof MeleeWeapon) return DescentBot.betterWeapon( (MeleeWeapon) item, hero ) ? 3 : -1;
+		if (item instanceof PotionOfInvisibility) return 2;
+		if (item instanceof PotionOfHaste) return 3;
+		if (item instanceof PotionOfShielding) return 4;
+		if (item instanceof PotionOfEarthenArmor) return 5;
+		if (item instanceof ScrollOfTeleportation) return 6;
+		if (item instanceof ScrollOfMirrorImage) return 7;
+		if (item instanceof ScrollOfTerror) return 8;
+		if (item instanceof ScrollOfPsionicBlast) return 9;
+		if (item instanceof ScrollOfUpgrade) return 10;
+		if (item instanceof Armor) return DescentBot.betterArmor( (Armor) item, hero ) ? 11 : -1;
+		if (item instanceof MeleeWeapon) return DescentBot.betterWeapon( (MeleeWeapon) item, hero ) ? 12 : -1;
 		return -1;
 	}
 

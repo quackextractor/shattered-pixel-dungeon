@@ -25,6 +25,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
 import com.shatteredpixel.shatteredpixeldungeon.items.Amulet;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.Recipe;
 import com.shatteredpixel.shatteredpixeldungeon.items.KingsCrown;
 import com.shatteredpixel.shatteredpixeldungeon.items.TengusMask;
 import com.shatteredpixel.shatteredpixeldungeon.items.Waterskin;
@@ -57,9 +58,11 @@ import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.MissileWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
+import com.shatteredpixel.shatteredpixeldungeon.plants.Plant;
 import com.shatteredpixel.shatteredpixeldungeon.plants.Sungrass;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Action;
+import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.AlchemyAction;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.ActionMapper;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.EnvMode;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.SPDEnv;
@@ -67,6 +70,7 @@ import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Travel;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.WindowBridge;
 import com.shatteredpixel.shatteredpixeldungeon.levels.LastLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.watabou.utils.PathFinder;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.rl.Policy;
 
@@ -185,6 +189,11 @@ public final class DescentBot {
 				return Action.USE;
 			case TALENT:
 				secondary[ 0 ] = TalentChoice.pick( env );
+				return Action.MENU_SELECT;
+			case ALCHEMY:
+				int recipe = alchemyChoice( env );
+				if (recipe < 0) return Action.CANCEL;
+				secondary[ 0 ] = recipe;
 				return Action.MENU_SELECT;
 			case MENU:
 				if (crownPending){
@@ -400,6 +409,8 @@ public final class DescentBot {
 			return tacticStep;
 		}
 		if (noEnemies){
+			Action brew = alchemyStep( env, mask );
+			if (brew != null) return brew;
 			Action herb = sungrassStep( env, mask );
 			if (herb != null) return herb;
 		}
@@ -436,6 +447,55 @@ public final class DescentBot {
 	private static boolean bossAlive( Level level ){
 		for (Mob mob : level.mobs) if (mob.isAlive() && mob.hasProperty( Char.Property.BOSS )) return true;
 		return false;
+	}
+
+
+	private static boolean seedRecipe( Hero hero ){
+		java.util.Map< Class< ? >, Integer > counts = new java.util.HashMap<>();
+		for (Item item : hero.belongings.backpack.items){
+			if (!(item instanceof Plant.Seed)) continue;
+			int n = counts.getOrDefault( item.getClass(), 0 ) + item.quantity();
+			if (n >= 3) return true;
+			counts.put( item.getClass(), n );
+		}
+		return false;
+	}
+
+	private static int alchemyChoice( SPDEnv env ){
+		java.util.List< Recipe > choices = env.mapper().alchemyChoices();
+		int fallback = -1;
+		for (int i = 0; i < choices.size(); i++){
+			Recipe recipe = choices.get( i );
+			if (recipe instanceof Potion.SeedToPotion && seedRecipe( Dungeon.hero )) return i;
+			if (fallback < 0 && recipe instanceof Potion.SeedToPotion) fallback = i;
+		}
+		return fallback;
+	}
+
+	private Action alchemyStep( SPDEnv env, float[] mask ){
+		Hero hero = Dungeon.hero;
+		if (!seedRecipe( hero )) return null;
+		if (legal( mask, Action.ALCHEMY )) return Action.ALCHEMY;
+		Level level = Dungeon.level;
+		int target = -1;
+		int best = Integer.MAX_VALUE;
+		boolean[] walk = Tactics.walkable( level );
+		PathFinder.buildDistanceMap( hero.pos, walk );
+		for (int c = 0; c < level.length(); c++){
+			if (level.map[ c ] != Terrain.ALCHEMY || !Travel.known( level, c )) continue;
+			for (int d : PathFinder.NEIGHBOURS8){
+				int n = c + d;
+				if (n < 0 || n >= level.length() || !walk[ n ]) continue;
+				int dist = PathFinder.distance[ n ];
+				if (dist < best){
+					best = dist;
+					target = n;
+				}
+			}
+		}
+		if (target < 0) return null;
+		int step = PathFinder.getStep( hero.pos, target, walk );
+		return step < 0 ? null : toward( mask, hero.pos, step );
 	}
 
 	private Action sungrassStep( SPDEnv env, float[] mask ){
@@ -810,7 +870,7 @@ public final class DescentBot {
 				if (Dungeon.level.adjacent( mob.pos, hero.pos )) adjacent++;
 			}
 		}
-		if (!threatened) return false;
+		if (!threatened) return Dungeon.depth >= 25 && Dungeon.bossLevel() && hero.isStarving() && hero.HP * 5 <= hero.HT * 2;
 		return dying() || (hero.HP * 5 <= hero.HT * 2 && (foeBeside() || threats >= 2))
 				|| (hero.HP * 2 <= hero.HT && adjacent >= 2);
 	}

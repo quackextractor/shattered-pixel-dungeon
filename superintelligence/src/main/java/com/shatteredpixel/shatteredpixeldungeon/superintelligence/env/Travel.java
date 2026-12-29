@@ -191,7 +191,8 @@ public final class Travel {
 
 	private static boolean collectable( Heap heap ){
 		if (heap.peek() instanceof Dewdrop){
-			if (Dungeon.hero == null || Dungeon.depth < 20) return false;
+			if (Dungeon.hero == null) return false;
+			if (Dungeon.depth < 20 && !Dungeon.hero.isStarving() && Dungeon.hero.HP * 2 > Dungeon.hero.HT) return false;
 			Waterskin skin = Dungeon.hero.belongings.getItem( Waterskin.class );
 			return skin != null && !skin.isFull();
 		}
@@ -222,7 +223,7 @@ public final class Travel {
 				built = true;
 			}
 			if (PathFinder.distance[ heap.pos ] == Integer.MAX_VALUE) continue;
-			if (heap.peek() instanceof Dewdrop && PathFinder.distance[ heap.pos ] > 8) continue;
+			if (heap.peek() instanceof Dewdrop && PathFinder.distance[ heap.pos ] > 3) continue;
 			if (best < 0 || PathFinder.distance[ heap.pos ] < PathFinder.distance[ best ]) best = heap.pos;
 		}
 		return best;
