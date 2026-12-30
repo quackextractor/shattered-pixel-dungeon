@@ -21,7 +21,7 @@ public final class CombatLookahead {
 	private static final double DEATH = -1e12;
 	private static final double VICTORY = 1e12;
 
-	public static boolean enabled = true;
+	public static boolean enabled = false;
 	public static int minDepth = 0;
 
 	private CombatLookahead(){}
@@ -31,6 +31,7 @@ public final class CombatLookahead {
 		Hero hero = Dungeon.hero;
 		if (hero == null || !hero.isAlive()) return false;
 		for (Mob mob : Dungeon.level.mobs){
+			if (mob.isAlive() && mob instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DwarfKing) return false;
 			if (mob.isAlive() && mob instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300
 					&& ((com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300) mob).isSupercharged()) return false;
 		}
