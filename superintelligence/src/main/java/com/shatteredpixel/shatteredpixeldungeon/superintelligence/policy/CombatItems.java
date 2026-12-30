@@ -13,6 +13,8 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Pylon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogDzewa;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogFist;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.MirrorImage;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb;
@@ -100,7 +102,7 @@ final class CombatItems {
 
 	static Throw earlySlot( SPDEnv env ){
 		Hero hero = Dungeon.hero;
-		if (Dungeon.depth != 24) return null;
+		if (Dungeon.depth < 24) return null;
 		float[] mask = env.slotMask();
 		ArrayList< Item > slots = env.mapper().slots();
 		int n = Math.min( mask.length, slots.size() );
@@ -116,7 +118,42 @@ final class CombatItems {
 			Mob target = flockTarget( hero );
 			if (target != null) return new Throw( i, target, false );
 		}
+		if (Dungeon.depth == 25 && Dungeon.bossLevel() && !adjacentHostile( hero )){
+			for (int i = 0; i < n; i++){
+				Item item = slots.get( i );
+				if (mask[ i ] < 0.5f || !(item instanceof PotionOfFrost) || !((Potion) item).isKnown()) continue;
+				Mob target = frostTarget( hero );
+				if (target != null) return new Throw( i, target, false );
+			}
+		}
 		return null;
+	}
+
+	private static boolean adjacentHostile( Hero hero ){
+		int count = hero.visibleEnemies();
+		for (int i = 0; i < count; i++){
+			Mob mob = hero.visibleEnemy( i );
+			if (hostile( mob ) && Dungeon.level.distance( hero.pos, mob.pos ) <= 1) return true;
+		}
+		return false;
+	}
+
+	private static Mob frostTarget( Hero hero ){
+		Mob best = null;
+		double bestScore = 0;
+		int count = hero.visibleEnemies();
+		for (int i = 0; i < count; i++){
+			Mob mob = hero.visibleEnemy( i );
+			if (!hostile( mob ) || mob instanceof YogDzewa || mob instanceof YogFist.BurningFist) continue;
+			if (Dungeon.level.distance( hero.pos, mob.pos ) < 2 || chebyshev( hero.pos, mob.pos ) < 2) continue;
+			if (new Ballistica( hero.pos, mob.pos, Ballistica.PROJECTILE ).collisionPos != mob.pos) continue;
+			double score = 1 + groupSize( hero, mob ) * 0.5;
+			if (score > bestScore){
+				bestScore = score;
+				best = mob;
+			}
+		}
+		return best;
 	}
 
 	private static Mob earlyTarget( Hero hero, int minDist, int maxDist ){
@@ -182,6 +219,7 @@ final class CombatItems {
 		for (int i = 0; i < count; i++){
 			Mob mob = hero.visibleEnemy( i );
 			if (!hostile( mob)) continue;
+			if (item instanceof PotionOfFrost && (mob instanceof YogDzewa || mob instanceof YogFist.BurningFist)) continue;
 			if (!safePair( hero, mob, item, radius)) continue;
 			if (new Ballistica( hero.pos, mob.pos, Ballistica.PROJECTILE ).collisionPos != mob.pos) continue;
 			double score = 1 + groupSize( hero, mob) * 0.5;

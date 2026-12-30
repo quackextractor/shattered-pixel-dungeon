@@ -22,13 +22,18 @@ public final class CombatLookahead {
 	private static final double VICTORY = 1e12;
 
 	public static boolean enabled = true;
+	public static int minDepth = 0;
 
 	private CombatLookahead(){}
 
 	static boolean applicable(){
-		if (!enabled) return false;
+		if (!enabled || Dungeon.depth < minDepth) return false;
 		Hero hero = Dungeon.hero;
 		if (hero == null || !hero.isAlive()) return false;
+		for (Mob mob : Dungeon.level.mobs){
+			if (mob.isAlive() && mob instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300
+					&& ((com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300) mob).isSupercharged()) return false;
+		}
 		int count = hero.visibleEnemies();
 		int adjacent = 0;
 		boolean boss = false;
@@ -56,9 +61,19 @@ public final class CombatLookahead {
 		Action preferred = Tactics.strike( allowed );
 		Action best = null;
 		double bestScore = Double.NEGATIVE_INFINITY;
+		boolean beside = false;
+		int visible = hero.visibleEnemies();
+		for (int i = 0; i < visible; i++){
+			Mob mob = hero.visibleEnemy( i );
+			if (mob.isAlive() && mob.state == mob.HUNTING && !Tactics.leftAlone( mob )
+					&& !Tactics.invulnerable( mob ) && Dungeon.level.adjacent( mob.pos, hero.pos )){
+				beside = true;
+				break;
+			}
+		}
 		try {
 			for (Action action : Action.values()){
-				if (!candidate( action, allowed )) continue;
+				if (!candidate( action, allowed, beside )) continue;
 				state.restore( env );
 				env.step( action, 0 );
 				double score = value( env, base, baseHp, baseHt );
@@ -74,7 +89,7 @@ public final class CombatLookahead {
 		return best;
 	}
 
-	private static boolean candidate( Action action, float[] mask ){
+	private static boolean candidate( Action action, float[] mask, boolean beside ){
 		if (action.directional()) return action.index < mask.length && mask[ action.index ] > 0.5f;
 		return action == Action.WAIT || action == Action.SEARCH || action == Action.REST;
 	}
@@ -123,7 +138,9 @@ public final class CombatLookahead {
 			if (info != null){
 				int dealt = Math.max( 0, info.hp - mob.HP );
 				if (dealt > 0){
-					score += 15.0 * dealt;
+					boolean finalYog = mob instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogDzewa
+							&& mob.HP <= 100 && !mob.isInvulnerable( Dungeon.hero.getClass() );
+					score += (finalYog ? 1000.0 : mob instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogDzewa ? 3.0 : 15.0) * dealt;
 					if (mob instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Necromancer) score += 300;
 				}
 				if (info.hostile){

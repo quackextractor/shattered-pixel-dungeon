@@ -402,11 +402,12 @@ public final class Tactics {
 			Action dodge = fightGoo( mask, hero, level, boss );
 			if (dodge != null) return dodge;
 		}
+		if (superchargedBoss()) return null;
 		int visible = hero.visibleEnemies();
 		for (int i = 0; i < visible; i++){
 			Mob mob = hero.visibleEnemy( i );
 			if (mob.isAlive() && level.adjacent( mob.pos, hero.pos ) && mob.surprisedBy( hero )
-					&& !leftAlone( mob ) && guardian( mob ) == null){
+					&& !leftAlone( mob ) && !invulnerable( mob ) && guardian( mob ) == null){
 				Action hit = DescentBot.toward( mask, hero.pos, mob.pos );
 				if (hit != null){
 					endDance();
@@ -414,12 +415,15 @@ public final class Tactics {
 				}
 			}
 		}
+		if (Dungeon.depth >= 25 && Dungeon.bossLevel()){
+			endDance();
+			return null;
+		}
 		List< Mob > hunters = hunters();
 		if (hero.rooted){
 			endDance();
 			return null;
 		}
-		if (superchargedBoss()) return null;
 		if (hunters.isEmpty()){
 			if (door < 0) return null;
 			return dance( mask, hero, level, null );

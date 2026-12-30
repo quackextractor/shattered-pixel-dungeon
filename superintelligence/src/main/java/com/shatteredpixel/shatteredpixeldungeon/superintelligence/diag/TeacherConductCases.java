@@ -8,8 +8,11 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Paralysis;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Burning;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Charm;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Crab;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM100;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Pylon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Tengu;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Statue;
 import com.shatteredpixel.shatteredpixeldungeon.items.keys.IronKey;
@@ -61,7 +64,7 @@ import java.util.function.Consumer;
 
 final class TeacherConductCases {
 
-	static final int CHECKS = 25;
+	static final int CHECKS = 26;
 
 	private static final String SEED = "TEACHER-A";
 
@@ -89,6 +92,7 @@ final class TeacherConductCases {
 		checkABurningHeroGoesToWater();
 		checkCalmChoicesAreTheHuntMacro();
 		checkAnAttackIsTheTactic();
+		checkTheActivePylonIsStruckWhileDm300IsSupercharged();
 		checkACharmedHeroWaits();
 		checkALockedRoomIsOpenedAndItsStatueLeftAlone();
 		checkARangedFoeIsCharged( new DM100() );
@@ -173,6 +177,44 @@ final class TeacherConductCases {
 		if (label != Action.TACTIC.index || !strikes) fail.accept( "beside a hunting crab the teacher labels "
 				+ ( label < 0 ? "nothing" : Action.values()[ label ].name() ) + " and TACTIC resolves to " + step + ": with two foes beside it the"
 				+ " trained policy struck a different one than the teacher 13% of the time, 26% in the last 10 steps before a death" );
+	}
+
+	private static void checkTheActivePylonIsStruckWhileDm300IsSupercharged(){
+		SPDEnv env = fresh( HeroClass.WARRIOR );
+		env.step( Action.WAIT, 0 );
+		Hero hero = Dungeon.hero;
+		Level level = Dungeon.level;
+		int first = -1, second = -1;
+		for (int c = 0; c < level.length(); c++){
+			if (level.distance( hero.pos, c ) != 1 || !level.passable[ c ] || Actor.findChar( c ) != null
+					|| level.heaps.get( c ) != null) continue;
+			if (first < 0) first = c;
+			else {
+				second = c;
+				break;
+			}
+		}
+		if (first < 0 || second < 0){
+			fail.accept( "no two open cells beside the hero, so DM-300 and its pylon could not be placed" );
+			return;
+		}
+		DM300 dm = new DM300();
+		dm.supercharged = true;
+		place( dm, first, true );
+		Pylon pylon = new Pylon();
+		pylon.alignment = com.shatteredpixel.shatteredpixeldungeon.actors.Char.Alignment.ENEMY;
+		pylon.state = pylon.HUNTING;
+		place( pylon, second, false );
+		Buff.affect( hero, Invisibility.class, 5f );
+		Dungeon.observe();
+		DescentBot bot = new DescentBot();
+		int label = bot.label( env, Policy.HEAD_ACTION );
+		Action step = bot.primitive( Action.TACTIC );
+		boolean strikesPylon = step != null && step.directional()
+				&& hero.pos + step.dx + step.dy * level.width() == pylon.pos;
+		if (label != Action.TACTIC.index || !strikesPylon) fail.accept( "beside supercharged DM-300 and an active pylon the teacher labels "
+				+ ( label < 0 ? "nothing" : Action.values()[ label ].name() ) + " and TACTIC resolves to " + step
+				+ ": attacking the invulnerable DM-300 while its pylon drains health loses the fight" );
 	}
 
 	private static void checkACharmedHeroWaits(){
