@@ -16,7 +16,7 @@ import static com.shatteredpixel.shatteredpixeldungeon.superintelligence.diag.Ga
 
 public class VerifyCheck {
 
-	private static final int CHECKS = 18;
+	private static final int CHECKS = 19;
 
 	public static void main( String[] args ){
 		HeadlessServices.install( Scratch.dir( "verifycheck" ));
@@ -42,6 +42,7 @@ public class VerifyCheck {
 		checkTheHeaderCarriesTheScenario( good );
 		checkAnUnknownScenarioIsRefused( good );
 		checkDamageIsRecordedAndQueried();
+		checkRetryTimingSummary();
 
 		System.exit( GateReport.report( "verification detects divergence", CHECKS ));
 	}
@@ -114,6 +115,32 @@ public class VerifyCheck {
 			}
 		} catch (Exception e){
 			fail( where, e.getClass().getSimpleName() + ": " + e.getMessage());
+		}
+	}
+
+	private static void checkRetryTimingSummary(){
+		String where = "the retry timing summary reports each phase";
+		RetryTiming timing = new RetryTiming();
+		timing.addRestore( 2_000_000_000L );
+		timing.addPick( 1_000_000_000L );
+		timing.addPolicy( 3_000_000_000L );
+		timing.addTrace( 500_000_000L );
+		for (int i = 0; i < 4; i++){
+			timing.addStep( 1_000_000_000L );
+			timing.step();
+		}
+		timing.attempt();
+		timing.attempt();
+		String exact = "total=10.000s restore=2.000s pick=1.000s policy=3.000s trace=0.500s step=4.000s other=0.000s attempts=2 steps=4";
+		String got = timing.summary( 10_000_000_000L );
+		if (!exact.equals( got )){
+			fail( where, "expected \"" + exact + "\", got \"" + got + "\"" );
+			return;
+		}
+		String longer = timing.summary( 11_000_000_000L );
+		String expectedLonger = "total=11.000s restore=2.000s pick=1.000s policy=3.000s trace=0.500s step=4.000s other=0.500s attempts=2 steps=4";
+		if (!expectedLonger.equals( longer )){
+			fail( where, "expected \"" + expectedLonger + "\", got \"" + longer + "\"" );
 		}
 	}
 
