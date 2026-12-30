@@ -5,8 +5,8 @@ Edit this file, not `instructions.md`. `STATUS.md` records which of these have a
 
 ## Environment
 
-- Windows 11 PowerShell. Never `&&` — use separate lines or `;`.
-- Paths: forward slashes or `Join-Path`.
+- Linux bash. Use `./gradlew`; chain with `&&` on one line or separate lines as needed.
+- Paths: forward slashes, relative to the repository root or absolute.
 - No emojis in code, logs, or output. Use `[OK]` / `[WARN]` / `[ERROR]`.
 - Use the `edit` tool, not shell line-slicing, for editing files.
 
@@ -16,6 +16,39 @@ Edit this file, not `instructions.md`. `STATUS.md` records which of these have a
 - New logic needs a gate case or a scenario that fails when the logic is removed. A new external interface (CLI flag, replay field, wire format, action) needs a case that drives it end to end.
 - **Do not run `verifyall` before committing.** `hooks/pre-commit` runs it and refuses the commit if it fails, so running it first duplicates the same ~30s twice and changes nothing. Same for `viewcheck`: it is not in the hook, so run it when the change touches the viewer, the replay format, or anything a recording records — not before every commit.
 - Run the *individual* gate you changed, though, and watch it fail when you break what it guards. A green gate you have not seen go red is a gate you have not tested.
+- Fast loop tiers:
+  - Tier 0: compile plus individual changed gates (`tacticscheck`, `teachercheck`, `verifycheck`, and the gate named by the change).
+  - Tier 1: short bounded `RetryDiag` with 500 attempts, `timeout 120`, and a `[TIMING]` line in the output.
+  - Tier 2: 5000-attempt `RetryDiag` plus `WARRIOR30` teacher diag only after Tier 1 shows improvement.
+  - 20000 attempts only after 5000 shows improvement and with `timeout 900`.
+- Every `RetryDiag` experiment records UTC start and end timestamps, wall seconds, the exact command, exit code, timing summary, and top checkpoint.
+- Trace truth: default `SPD_RETRY_TRACE_COMPACT=1`. The trace prints the executed action and `perturbed=1` when random perturbation replaced the policy action. Never infer a movement bug without checking `perturbed`.
+- Picker rule: a `SPD_RETRY_PICK` miss prints `[WARN] retry pick=... missing in beam`. A missing state was not tested; do not report it as a pass or fail of the policy.
+- One hypothesis per experiment; revert regressions; preserve work with commits.
+
+## Workflow bottlenecks
+
+- Measure first; do not guess where time or depth goes.
+- Avoid 20000-attempt runs before a 5000-attempt run shows improvement.
+- Avoid single-seed overfit; use multiple seeds for decisions.
+- Prefer checkpoint and endgame policy fixes over long training runs.
+- Keep logs small and bounded; redirect to a file and inspect only relevant lines.
+- Use the timing breakdown to target slow phases before optimizing elsewhere.
+
+## Subagent protocol
+
+- Read `superintelligence/AGENTS.md` and the task file named in the prompt before acting.
+- Load task-relevant skills with the skill tool, at minimum `verification-before-completion`.
+- When a task file exists, follow it exactly and never invent requirements from the prompt that conflict with it.
+- Write the report file named in the task file.
+- Record UTC timestamps for timed runs and checks.
+
+## A/B validation
+
+- Independent subagents run in separate worktrees on the same task contract.
+- Control uses the baseline commit; treatment uses the workflow branch.
+- Compare wall time, exit status, required fields, timing availability, and correctness.
+- Write reports under `superintelligence/out/evidence/ab/`.
 
 ## Structure
 
@@ -99,7 +132,9 @@ not copied out afterwards on the assumption someone will remember.
 - Action first. Explain only when asked.
 - Keep technical data exact and code blocks unchanged.
 
-## Memory (imported from Claude Code, 2026-11-08)
+## Memory (historical, imported from Claude Code, 2026-11-08)
+
+Historical notes from the Windows training machine. Not current Linux environment facts; verify before relying on paths, tools, or machine claims.
 
 Source: `~/.claude/projects/C--Users-Soul-Documents-GitHub-shattered-pixel-dungeon/memory/`. Bodies are verbatim.
 
