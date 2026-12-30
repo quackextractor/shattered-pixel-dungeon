@@ -393,6 +393,7 @@ public final class DescentBot {
 		}
 		Action swift = swiftStep( env, mask );
 		if (swift != null) return swift;
+		int ranged = rangedSlot( env );
 		Action minion = yogMinionStep( mask );
 		if (minion != null) return minion;
 		if (legal( mask, Action.USE )){
@@ -447,7 +448,6 @@ public final class DescentBot {
 		}
 		if (Dungeon.depth >= 21 && !Dungeon.bossLevel() && hero.HP * 3 <= hero.HT
 				&& legal( mask, Action.TRAVEL_STAIRS )) return Action.TRAVEL_STAIRS;
-		int ranged = rangedSlot( env );
 		Action tactic = tactics.act( mask, ranged >= 0 && legal( mask, Action.USE ) );
 		tacticStep = tactic;
 		if (tactic != null) return tactic;
@@ -662,6 +662,7 @@ public final class DescentBot {
 
 	private Action calmStep( float[] mask, boolean calm, boolean fed, boolean noEnemies ){
 		Hero hero = Dungeon.hero;
+		if (Dungeon.depth == 25 && nearbyAwakeEnemy( hero )) return null;
 		if (calm && Dungeon.bossLevel() && hero.HP < hero.HT) return Action.REST;
 		if (calm && Dungeon.bossLevel( Dungeon.depth + 1 ) && hero.HP < hero.HT) return Action.REST;
 		if (calm && hero.HP * 10 < hero.HT * (fed ? 9 : 6)) return Action.REST;
@@ -1185,6 +1186,10 @@ public final class DescentBot {
 			return null;
 		}
 		if (legal( mask, Action.USE )){
+			int heal = needsHeal() ? healSlot( env ) : -1;
+			if (heal >= 0) return useAt( heal );
+			int ability = abilitySlot( env );
+			if (ability >= 0) return useAt( ability );
 			CombatItems.Throw blindThrow = CombatItems.throwSlot( env );
 			if (blindThrow != null){
 				throwTarget = blindThrow.target;
@@ -1202,7 +1207,6 @@ public final class DescentBot {
 			if (level.plants.get( c ) instanceof Blindweed || level.plants.get( c ) instanceof Stormvine) continue;
 			boolean clear = true;
 			for (Mob mob : enemies){
-				if (mob instanceof YogDzewa || mob instanceof YogFist) continue;
 				if (mob.state == mob.HUNTING && level.distance( c, mob.pos ) <= 1){
 					clear = false;
 					break;
@@ -1302,7 +1306,7 @@ public final class DescentBot {
 		int best = 3;
 		for (Mob mob : Dungeon.level.mobs){
 			if (!mob.isAlive() || mob.alignment != Char.Alignment.ENEMY || mob instanceof YogDzewa
-					|| mob instanceof YogFist || Tactics.leftAlone( mob ) || Tactics.invulnerable( mob )) continue;
+					|| Tactics.leftAlone( mob ) || Tactics.invulnerable( mob )) continue;
 			if (mob.state != null && mob.state.getClass().getSimpleName().equals( "Sleeping" )) continue;
 			if (mob.pos == hero.pos) continue;
 			int d = Dungeon.level.distance( hero.pos, mob.pos );
@@ -2046,9 +2050,20 @@ public final class DescentBot {
 		if (slot < 0) return -1;
 		if (ability instanceof Endure){
 			if (hero.buff( Endure.EndureTracker.class ) != null) return -1;
-			if (Dungeon.depth == 25 && classArmor.charge < 100 && !adjacentYog() && yogBelow( 700 )) return -1;
+			if (Dungeon.depth == 25 && classArmor.charge < 100 && !adjacentYog() && yogBelow( 701 )) return -1;
 			boolean low = Dungeon.depth >= 25 ? hero.HP * 2 <= hero.HT : hero.HP * 3 <= hero.HT * 2;
-			if (foeBeside() && ((bossHunting() && Dungeon.depth < 25) || low)) return slot;
+			boolean beside = foeBeside();
+			if (!beside && hero.buff( Blindness.class ) != null){
+				for (Mob mob : Dungeon.level.mobs){
+					if (mob.isAlive() && mob.alignment == Char.Alignment.ENEMY && mob.state == mob.HUNTING
+							&& !Tactics.leftAlone( mob ) && !Tactics.invulnerable( mob )
+							&& Dungeon.level.adjacent( mob.pos, hero.pos )){
+						beside = true;
+						break;
+					}
+				}
+			}
+			if (beside && ((bossHunting() && Dungeon.depth < 25) || low)) return slot;
 			return -1;
 		}
 		if (ability instanceof com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.mage.ElementalBlast
@@ -2146,6 +2161,16 @@ public final class DescentBot {
 			if (mask[ i ] > 0.5f && item instanceof Food && !(item instanceof Blandfruit && ((Blandfruit) item).potionAttrib == null)) return i;
 		}
 		return -1;
+	}
+
+	private static boolean nearbyAwakeEnemy( Hero hero ){
+		if (Dungeon.level == null) return false;
+		for (Mob mob : Dungeon.level.mobs){
+			if (!mob.isAlive() || mob.alignment != Char.Alignment.ENEMY || mob instanceof NPC) continue;
+			if (mob.state == mob.SLEEPING || Tactics.leftAlone( mob ) || Tactics.invulnerable( mob )) continue;
+			if (Dungeon.level.distance( hero.pos, mob.pos ) <= 8) return true;
+		}
+		return false;
 	}
 
 	private static boolean noThreats( Hero hero ){
