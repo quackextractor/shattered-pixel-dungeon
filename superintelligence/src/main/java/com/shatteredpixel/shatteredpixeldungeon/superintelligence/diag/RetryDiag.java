@@ -375,7 +375,9 @@ public final class RetryDiag {
 					}
 					System.out.flush();
 				}
-				float chance = Dungeon.depth >= 20 ? Math.max( epsilon, 0.12f ) : epsilon;
+				String d25Env = System.getenv( "SPD_RETRY_D25_PERTURB" );
+				float d25 = d25Env == null ? 0.12f : Float.parseFloat( d25Env );
+				float chance = Dungeon.depth >= 25 ? Math.max( epsilon, d25 ) : Dungeon.depth >= 20 ? Math.max( epsilon, 0.12f ) : epsilon;
 				boolean blindYog = Dungeon.depth >= 25 && Dungeon.hero != null
 						&& Dungeon.hero.buff( Blindness.class ) != null;
 				if (env.mode() == EnvMode.WORLD && Dungeon.hero != null && !blindYog

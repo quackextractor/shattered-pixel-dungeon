@@ -765,7 +765,7 @@ public final class DescentBot {
 	private Action swiftStep( SPDEnv env, float[] mask ){
 		Hero hero = Dungeon.hero;
 		Level level = Dungeon.level;
-		if (Dungeon.depth < 25 || !Dungeon.bossLevel()) return null;
+		if (!Dungeon.bossLevel()) return null;
 		if (hero.buff( Swiftthistle.TimeBubble.class ) != null) return null;
 		boolean[] walk = Tactics.walkable( level );
 		for (int d : PathFinder.NEIGHBOURS8){
@@ -1172,7 +1172,15 @@ public final class DescentBot {
 			}
 		}
 		boolean fistAlive = false;
-		for (Mob mob : enemies) if (mob instanceof YogFist) fistAlive = true;
+		boolean invulnerableFist = false;
+		Mob yog = null;
+		for (Mob mob : enemies){
+			if (mob instanceof YogDzewa) yog = mob;
+			if (mob instanceof YogFist){
+				fistAlive = true;
+				if (Tactics.invulnerable( mob )) invulnerableFist = true;
+			}
+		}
 		if (!fistAlive){
 			Mob adj = null;
 			for (Mob mob : enemies){
@@ -1183,7 +1191,6 @@ public final class DescentBot {
 				Action hit = toward( mask, hero.pos, adj.pos );
 				if (hit != null) return hit;
 			}
-			return null;
 		}
 		if (legal( mask, Action.USE )){
 			int heal = needsHeal() ? healSlot( env ) : -1;
@@ -1205,9 +1212,10 @@ public final class DescentBot {
 		for (int c = 0; c < safe.length; c++){
 			if (!level.passable[ c ] || level.solid[ c ] || level.water[ c ] || level.avoid[ c ]) continue;
 			if (level.plants.get( c ) instanceof Blindweed || level.plants.get( c ) instanceof Stormvine) continue;
+			if (invulnerableFist && yog != null && level.distance( c, yog.pos ) < FIST_LURE_DISTANCE) continue;
 			boolean clear = true;
 			for (Mob mob : enemies){
-				if (mob.state == mob.HUNTING && level.distance( c, mob.pos ) <= 1){
+				if (mob.state != mob.SLEEPING && level.distance( c, mob.pos ) <= 1){
 					clear = false;
 					break;
 				}
