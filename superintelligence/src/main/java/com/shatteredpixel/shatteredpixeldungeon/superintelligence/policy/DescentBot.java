@@ -1308,8 +1308,15 @@ public final class DescentBot {
 		return sum;
 	}
 
+	public static boolean endgameRush;
+
 	private static Action yogMinionStep( float[] mask ){
 		if (Dungeon.depth < 25 || !Dungeon.bossLevel()) return null;
+		if (endgameRush){
+			for (Mob mob : Dungeon.level.mobs){
+				if (mob instanceof YogDzewa && mob.isAlive() && !Tactics.invulnerable( mob ) && ((YogDzewa) mob).phase() > 0) return null;
+			}
+		}
 		Hero hero = Dungeon.hero;
 		Mob target = null;
 		int best = Integer.MAX_VALUE;
@@ -1344,14 +1351,16 @@ public final class DescentBot {
 		if (yog == null) return null;
 		if (((YogDzewa) yog).phase() == 0) return Tactics.approach( mask, yog );
 		Hero hero = Dungeon.hero;
-		int adjacent = 0;
-		int count = hero.visibleEnemies();
-		for (int i = 0; i < count; i++){
-			Mob mob = hero.visibleEnemy( i );
-			if (!mob.isAlive() || mob instanceof YogDzewa || Tactics.leftAlone( mob ) || Tactics.invulnerable( mob )) continue;
-			if (Dungeon.level.adjacent( mob.pos, hero.pos )) adjacent++;
+		if (!endgameRush){
+			int adjacent = 0;
+			int count = hero.visibleEnemies();
+			for (int i = 0; i < count; i++){
+				Mob mob = hero.visibleEnemy( i );
+				if (!mob.isAlive() || mob instanceof YogDzewa || Tactics.leftAlone( mob ) || Tactics.invulnerable( mob )) continue;
+				if (Dungeon.level.adjacent( mob.pos, hero.pos )) adjacent++;
+			}
+			if (adjacent >= 1) return null;
 		}
-		if (adjacent >= 1) return null;
 		Action hit = toward( mask, hero.pos, yog.pos );
 		if (hit != null) return hit;
 		return Tactics.approach( mask, yog );
@@ -1428,8 +1437,8 @@ public final class DescentBot {
 		if (level.distance( heroPos, fist.pos ) > 5 && level.distance( heroPos, yog.pos ) > 5) return null;
 		int yogPos = level.exit() + 3 * level.width();
 		int heroDist = level.distance( heroPos, yogPos );
-		boolean hidden = new Ballistica( fist.pos, heroPos, Ballistica.MAGIC_BOLT ).collisionPos != heroPos;
-		if (heroDist >= FIST_LURE_DISTANCE && hidden){
+		boolean fistSeesHero = new Ballistica( fist.pos, heroPos, Ballistica.MAGIC_BOLT ).collisionPos == heroPos;
+		if (heroDist >= FIST_LURE_DISTANCE && (endgameRush ? fistSeesHero : !fistSeesHero)){
 			return legal( mask, Action.SEARCH ) ? Action.SEARCH : (legal( mask, Action.WAIT ) ? Action.WAIT : null);
 		}
 		boolean[] walk = Travel.passThrough( level );
@@ -1440,7 +1449,8 @@ public final class DescentBot {
 		for (int c = 0; c < level.length(); c++){
 			if (PathFinder.distance[ c ] == Integer.MAX_VALUE) continue;
 			if (level.distance( c, yogPos ) < FIST_LURE_DISTANCE) continue;
-			if (new Ballistica( fist.pos, c, Ballistica.MAGIC_BOLT ).collisionPos == c) continue;
+			boolean seesFist = new Ballistica( fist.pos, c, Ballistica.MAGIC_BOLT ).collisionPos == c;
+			if (endgameRush ? !seesFist : seesFist) continue;
 			int score = PathFinder.distance[ c ] * 8 + (adjacentEnemy( level, c ) ? 1000 : 0);
 			if (score < bestScore){
 				bestScore = score;
@@ -2108,6 +2118,11 @@ public final class DescentBot {
 	private int spellbookSlot( SPDEnv env ){
 		int slot = slotOf( env, UnstableSpellbook.class );
 		if (slot < 0 || (Dungeon.depth == 24 && spellbookDepth == Dungeon.depth)) return -1;
+		if (endgameRush){
+			for (Mob mob : Dungeon.level.mobs){
+				if (mob.isAlive() && mob instanceof YogDzewa && ((YogDzewa) mob).phase() == 3) return -1;
+			}
+		}
 		Item item = env.mapper().slot( slot );
 		Hero hero = Dungeon.hero;
 		if (!(item instanceof UnstableSpellbook) || !item.isEquipped( hero )) return -1;

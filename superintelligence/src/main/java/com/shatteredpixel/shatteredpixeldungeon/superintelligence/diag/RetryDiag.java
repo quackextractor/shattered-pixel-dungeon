@@ -245,6 +245,30 @@ public final class RetryDiag {
 				System.out.flush();
 			}
 		}
+		if ("1".equals( System.getenv( "SPD_RETRY_ENDGAME" ))){
+			Entry best = null;
+			double bestEval = Double.NEGATIVE_INFINITY;
+			for (Entry e : beam){
+				if (e.depth < 25) continue;
+				e.snap.restore( env );
+				if (Dungeon.hero == null || !Dungeon.hero.isAlive() || !env.running()) continue;
+				double ev = EndgameBeam.evaluation( env );
+				if (ev > bestEval){
+					bestEval = ev;
+					best = e;
+				}
+			}
+			if (best != null){
+				System.out.printf( "  endgame start turn=%d hp=%d pos=%d score=%.0f%n", best.turns, best.hp, best.pos, bestEval );
+				System.out.flush();
+				if (EndgameBeam.search( env, best.snap, 24, 500 )){
+					System.out.printf( "[OK] retry %s %s endgame win depth=%d in %.1f s%n",
+							hero, seed, Statistics.deepestFloor, ( System.nanoTime() - start ) / 1e9 );
+					System.out.flush();
+					return;
+				}
+			}
+		}
 		long total = System.nanoTime() - start;
 		System.out.printf( "[WARN] retry %s %s failed %d attempts maxDepth=%d in %.1f s%n",
 				hero, seed, attempts, maxDepth, total / 1e9 );

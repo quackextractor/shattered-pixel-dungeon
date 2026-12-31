@@ -387,6 +387,12 @@ public class YogDzewa extends Mob {
 		return phase;
 	}
 
+	public int targetingAt( int cell ){
+		int count = 0;
+		for (int t : targetedCells) if (t == cell) count++;
+		return count;
+	}
+
 	@Override
 	public boolean isInvulnerable(Class effect) {
 		return phase == 0 || findFist() != null || super.isInvulnerable(effect);
