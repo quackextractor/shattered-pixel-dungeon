@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "$#" -lt 1 ]; then
+  echo "usage: fast-retrydiag \"<attempts> <hero> <seed> <epsilon> [options]\"" >&2
+  exit 2
+fi
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+cache_dir="$root/superintelligence/out/evidence/retrydiag-cache"
+mkdir -p "$cache_dir"
+
+source_hash=$(
+  {
+    git rev-parse HEAD
+    git diff --binary HEAD -- superintelligence/src superintelligence/tools superintelligence/build.gradle core/src SPD-classes/src build.gradle settings.gradle gradle.properties
+    untracked=$(git ls-files --others --exclude-standard -- superintelligence/src core/src SPD-classes/src)
+    if [ -n "$untracked" ]; then
+      printf '%s\n' "$untracked" | sort | while IFS= read -r f; do
+        printf '%s\n' "$f"
+        sha256sum "$f"
+      done
+    fi
+    env | grep '^SPD_' | sort
+    printf '%s\n' "$*"
+  } | sha256sum | cut -d' ' -f1
+)
+
+cache_file="$cache_dir/$source_hash.out"
+start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+start_s=$(date +%s.%N)
+
+if [ -f "$cache_file" ]; then
+  cat "$cache_file"
+  end=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  end_s=$(date +%s.%N)
+  wall=$(awk -v a="$start_s" -v b="$end_s" 'BEGIN { printf "%.3f", b-a }')
+  printf '[FAST] cache=hit key=%s start=%s end=%s wall=%s exit=0\n' "$source_hash" "$start" "$end" "$wall"
+  exit 0
+fi
+
+tmp="$cache_dir/.tmp.$$"
+set +e
+./gradlew :superintelligence:retrydiag "-PretryArgs=$*" --console=plain > "$tmp" 2>&1
+code=$?
+set -e
+cat "$tmp"
+if [ "$code" -eq 0 ] && grep -qE '\[(OK|WARN)\] retry' "$tmp"; then
+  mv "$tmp" "$cache_file"
+else
+  rm -f "$tmp"
+fi
+end=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+end_s=$(date +%s.%N)
+wall=$(awk -v a="$start_s" -v b="$end_s" 'BEGIN { printf "%.3f", b-a }')
+printf '[FAST] cache=miss key=%s start=%s end=%s wall=%s exit=%d\n' "$source_hash" "$start" "$end" "$wall" "$code"
+exit "$code"

@@ -26,6 +26,13 @@ Edit this file, not `instructions.md`. `STATUS.md` records which of these have a
 - Picker rule: a `SPD_RETRY_PICK` miss prints `[WARN] retry pick=... missing in beam`. A missing state was not tested; do not report it as a pass or fail of the policy.
 - One hypothesis per experiment; revert regressions; preserve work with commits.
 
+## Fast experiment workflow
+
+- Run every `RetryDiag` experiment through `superintelligence/tools/fast-retrydiag "<PretryArgs>"` instead of calling Gradle directly.
+- The wrapper runs the same Gradle task on a cache miss, then replays the exact stdout and exit status on a hit. Cache keys include HEAD, source and tool diffs, `SPD_*` environment variables, and arguments, so policy, tool, env, or argument changes invalidate automatically.
+- Use `[FAST]` UTC start/end/wall lines plus the command's own `[TIMING]` and top checkpoint lines as experiment evidence. Do not delete or edit the cache during a timed run.
+- The first cold run is unchanged in cost; repeat runs of the same source state and arguments are the accelerated path.
+
 ## Workflow bottlenecks
 
 - Measure first; do not guess where time or depth goes.
