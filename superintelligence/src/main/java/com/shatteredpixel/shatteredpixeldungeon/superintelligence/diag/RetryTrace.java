@@ -225,6 +225,10 @@ final class RetryTrace {
 		if (!compact && Dungeon.depth >= 24){
 			StringBuilder d25 = new StringBuilder( "D" + Dungeon.depth + " mobs" );
 			for (Mob m : Dungeon.level.mobs) if (m.isAlive()) d25.append( ' ' ).append( m.getClass().getSimpleName()).append( '@').append( m.pos ).append( ':' ).append( m.HP ).append( '/' ).append( m.HT ).append( ':' ).append( m.state );
+			for (Char c : com.shatteredpixel.shatteredpixeldungeon.actors.Actor.chars()){
+				if (c instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogFist) d25.append( " FISTCHAR@").append( c.pos ).append( ':' ).append( c.HP );
+				if (c instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogDzewa) d25.append( " YOGPHASE=").append( ((com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogDzewa) c).phase());
+			}
 			d25.append( " vis=" ).append( Dungeon.hero.visibleEnemies()).append( " root=" ).append( Dungeon.hero.rooted).append( " para=" ).append( Dungeon.hero.paralysed);
 			System.out.println( d25 );
 		}

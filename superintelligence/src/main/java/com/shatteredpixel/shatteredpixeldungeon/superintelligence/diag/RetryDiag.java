@@ -101,6 +101,7 @@ public final class RetryDiag {
 		int trace25FullUsed = -1;
 		int trace24HighUsed = -1;
 		boolean dkTraced = false;
+		boolean midTraced = false;
 		RetryTrace traceOut = new RetryTrace( compact );
 		for (int used = 0; used < attempts; used++){
 			if (beam.isEmpty()) break;
@@ -127,6 +128,7 @@ public final class RetryDiag {
 			boolean trace = traceUsed != null && (traceUsed.equals( "last" ) ? used == attempts - 1
 					: traceUsed.equals( "best" ) ? (index == 0 && base.depth >= 20 && used >= attempts - 10)
 					: traceUsed.equals( "dk20" ) ? (base.depth == 20 && base.hp >= 80 && !dkTraced)
+					: traceUsed.equals( "mid25" ) ? (base.depth >= 25 && base.hp >= 50 && !midTraced)
 					: traceUsed.equals( "depth21" ) ? used == trace21Used
 					: traceUsed.equals( "depth22" ) ? used == trace22Used
 					: traceUsed.equals( "depth18" ) ? used == trace18Used
@@ -139,6 +141,7 @@ public final class RetryDiag {
 					: traceUsed.equals( "depth24high" ) ? used == trace24HighUsed
 					: traceUsed.equals( Integer.toString( used )));
 			if (trace && traceUsed != null && traceUsed.equals( "dk20" )) dkTraced = true;
+			if (trace && traceUsed != null && traceUsed.equals( "mid25" )) midTraced = true;
 			DescentBot bot = new DescentBot();
 			Random rnd = new Random( 0x9E3779B97F4A7C15L * ( used + 1 ) + seed.hashCode() );
 			traceOut.startAttempt();

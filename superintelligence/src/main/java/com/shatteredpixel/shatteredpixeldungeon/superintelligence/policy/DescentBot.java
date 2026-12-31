@@ -975,7 +975,7 @@ public final class DescentBot {
 			}
 			return null;
 		}
-		if (hero.HP * 6 < hero.HT * 5) return null;
+		if (hero.HP * 2 < hero.HT) return null;
 		int trigger = firebloomTriggerCell( level, hero.pos, soil.pos, 2 );
 		if (trigger >= 0){
 			Action move = toward( mask, hero.pos, trigger );
@@ -1059,6 +1059,7 @@ public final class DescentBot {
 		for (Mob mob : level.mobs){
 			if (!mob.isAlive() || mob.alignment != Char.Alignment.ENEMY || mob.state != mob.HUNTING) continue;
 			if (Tactics.invulnerable( mob ) || level.distance( mob.pos, hero.pos ) > 1) continue;
+			if (mob.HP <= 10) continue;
 			near = mob;
 			break;
 		}
@@ -1311,17 +1312,19 @@ public final class DescentBot {
 		if (Dungeon.depth < 25 || !Dungeon.bossLevel()) return null;
 		Hero hero = Dungeon.hero;
 		Mob target = null;
-		int best = 3;
+		int best = Integer.MAX_VALUE;
 		for (Mob mob : Dungeon.level.mobs){
 			if (!mob.isAlive() || mob.alignment != Char.Alignment.ENEMY || mob instanceof YogDzewa
 					|| Tactics.leftAlone( mob ) || Tactics.invulnerable( mob )) continue;
 			if (mob.state != null && mob.state.getClass().getSimpleName().equals( "Sleeping" )) continue;
 			if (mob.pos == hero.pos) continue;
+			boolean fist = mob instanceof YogFist;
 			int d = Dungeon.level.distance( hero.pos, mob.pos );
-			if (d > 2 || d > best) continue;
-			if (target == null || d < best || (d == best && mob.state == mob.HUNTING && target.state != target.HUNTING)){
+			if (!fist && d > 2) continue;
+			int key = fist ? d : 100 + d;
+			if (target == null || key < best || (key == best && mob.state == mob.HUNTING && target.state != target.HUNTING)){
 				target = mob;
-				best = d;
+				best = key;
 			}
 		}
 		if (target == null) return null;
@@ -1332,12 +1335,14 @@ public final class DescentBot {
 	private static Action yogStrike( float[] mask ){
 		Mob yog = null;
 		for (Mob mob : Dungeon.level.mobs){
-			if (mob instanceof YogDzewa && mob.isAlive() && !Tactics.invulnerable( mob )){
+			if (mob instanceof YogDzewa && mob.isAlive()
+					&& (!Tactics.invulnerable( mob ) || ((YogDzewa) mob).phase() == 0)){
 				yog = mob;
 				break;
 			}
 		}
 		if (yog == null) return null;
+		if (((YogDzewa) yog).phase() == 0) return Tactics.approach( mask, yog );
 		Hero hero = Dungeon.hero;
 		int adjacent = 0;
 		int count = hero.visibleEnemies();
@@ -1835,6 +1840,7 @@ public final class DescentBot {
 		Hero hero = Dungeon.hero;
 		Mob best = null;
 		java.util.ArrayList< Mob > enemies = enemyTargets();
+		int bestScore = Integer.MAX_VALUE;
 		for (int i = 0; i < enemies.size(); i++){
 			Mob mob = enemies.get( i );
 			int range = Dungeon.level.distance( hero.pos, mob.pos );
@@ -1844,7 +1850,11 @@ public final class DescentBot {
 			if (mob instanceof DM300 && ((DM300) mob).isSupercharged()) continue;
 			if (Tactics.guardian( mob ) != null) continue;
 			if (new Ballistica( hero.pos, mob.pos, Ballistica.PROJECTILE ).collisionPos != mob.pos) continue;
-			if (best == null || range < Dungeon.level.distance( hero.pos, best.pos )) best = mob;
+			int score = range + (mob instanceof YogFist && Dungeon.depth == 25 ? -1000 : 0);
+			if (best == null || score < bestScore){
+				best = mob;
+				bestScore = score;
+			}
 		}
 		return best;
 	}
@@ -2116,6 +2126,7 @@ public final class DescentBot {
 		for (Mob mob : Dungeon.level.mobs){
 			if (mob.isAlive() && mob instanceof DwarfKing && mob.shielding() > 0) shielded = true;
 		}
+		if (Dungeon.depth == 25 && adjacentYog() && hero.visibleEnemies() <= 1 && hero.HP * 2 <= hero.HT) return -1;
 		boolean danger = (bossHunting() && shielded) || (Dungeon.depth >= 24 && hero.HP * 2 <= hero.HT);
 		return danger ? slot : -1;
 	}

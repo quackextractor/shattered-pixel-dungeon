@@ -383,6 +383,10 @@ public class YogDzewa extends Mob {
 		return super.isAlive() || phase != 5;
 	}
 
+	public int phase(){
+		return phase;
+	}
+
 	@Override
 	public boolean isInvulnerable(Class effect) {
 		return phase == 0 || findFist() != null || super.isInvulnerable(effect);

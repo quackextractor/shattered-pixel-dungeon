@@ -334,7 +334,8 @@ final class CombatItems {
 			} else if (item instanceof PotionOfCleansing){
 				if (hasDebuff( hero ) && (critical || (boss && hurt) || (threats >= 2 && adjacent > 0))) return i;
 			} else if (item instanceof PotionOfMindVision){
-				if (boss && hero.buff( MindVision.class ) == null && dm300ChargingSoon( hero )) return i;
+				if (boss && hero.buff( MindVision.class ) == null
+						&& (dm300ChargingSoon( hero ) || Dungeon.depth == 25)) return i;
 			}
 		}
 		return -1;
