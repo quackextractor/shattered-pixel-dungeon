@@ -510,6 +510,14 @@ public final class DescentBot {
 				|| (hero.fieldOfView != null && hero.fieldOfView[ boss.pos ]) || Travel.known( Dungeon.level, boss.pos ))){
 			Action approach = Tactics.approach( mask, boss );
 			if (approach != null) return approach;
+			if (boss instanceof DM300){
+				Action direct = dm300Approach( mask, boss );
+				if (direct != null) return direct;
+			}
+		}
+		if (boss == null){
+			Action start = dm300Start( mask );
+			if (start != null) return start;
 		}
 		if (boss == null && false){
 			Action seal = dm300SealStep( mask );
@@ -670,6 +678,7 @@ public final class DescentBot {
 			if (legal( mask, Action.TRAVEL_STAIRS )) return Action.TRAVEL_STAIRS;
 			if (legal( mask, Action.TRAVEL_EXPLORE )) return Action.TRAVEL_EXPLORE;
 		}
+		if (noEnemies && Dungeon.depth == 14 && hero.HP * 10 >= hero.HT * 6 && legal( mask, Action.TRAVEL_STAIRS )) return Action.TRAVEL_STAIRS;
 		if (noEnemies && legal( mask, Action.TRAVEL_ITEM )) return Action.TRAVEL_ITEM;
 		if (noEnemies && legal( mask, Action.TRAVEL_EXPLORE )) return Action.TRAVEL_EXPLORE;
 		return noEnemies && legal( mask, Action.TRAVEL_STAIRS ) ? Action.TRAVEL_STAIRS : null;
@@ -1479,6 +1488,43 @@ public final class DescentBot {
 			}
 		}
 		return legal( mask, Action.SEARCH ) ? Action.SEARCH : (legal( mask, Action.WAIT ) ? Action.WAIT : null);
+	}
+
+	private static Action dm300Start( float[] mask ){
+		if (Dungeon.depth != 15 || !Dungeon.bossLevel()) return null;
+		Hero hero = Dungeon.hero;
+		Mob pylon = null;
+		for (Mob mob : Dungeon.level.mobs){
+			if (!mob.isAlive()) continue;
+			if (mob instanceof DM300) return null;
+			if (mob instanceof Pylon && (pylon == null
+					|| Dungeon.level.distance( hero.pos, mob.pos ) < Dungeon.level.distance( hero.pos, pylon.pos ))) pylon = mob;
+		}
+		if (pylon == null) return null;
+		Action step = Tactics.approach( mask, pylon );
+		if (step != null) return step;
+		return toward( mask, hero.pos, pylon.pos );
+	}
+
+	private static Action dm300Approach( float[] mask, Mob boss ){
+		Level level = Dungeon.level;
+		Hero hero = Dungeon.hero;
+		Action hit = toward( mask, hero.pos, boss.pos );
+		if (hit != null) return hit;
+		boolean[] raw = new boolean[ level.length() ];
+		for (int c = 0; c < raw.length; c++) raw[ c ] = level.passable[ c ];
+		for (Mob mob : level.mobs) if (mob.pos >= 0 && mob.pos < raw.length) raw[ mob.pos ] = false;
+		PathFinder.buildDistanceMap( hero.pos, raw, 1000 );
+		int best = -1;
+		for (int d : PathFinder.NEIGHBOURS8){
+			int cell = boss.pos + d;
+			if (cell < 0 || cell >= raw.length || !raw[ cell ] || Actor.findChar( cell ) != null) continue;
+			if (PathFinder.distance[ cell ] == Integer.MAX_VALUE) continue;
+			if (best < 0 || PathFinder.distance[ cell ] < PathFinder.distance[ best ]) best = cell;
+		}
+		if (best < 0) return null;
+		int step = PathFinder.getStep( hero.pos, best, raw );
+		return step < 0 ? null : toward( mask, hero.pos, step );
 	}
 
 	private static Mob bossTarget(){

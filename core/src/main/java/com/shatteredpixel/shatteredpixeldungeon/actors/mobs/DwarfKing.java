@@ -75,7 +75,7 @@ import com.watabou.utils.Random;
 import com.watabou.utils.Reflection;
 
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 
 public class DwarfKing extends Mob {
 
@@ -334,8 +334,8 @@ public class DwarfKing extends Mob {
 		return true;
 	}
 
-	private HashSet<Mob> getSubjects(){
-		HashSet<Mob> subjects = new HashSet<>();
+	private LinkedHashSet<Mob> getSubjects(){
+		LinkedHashSet<Mob> subjects = new LinkedHashSet<>();
 		for (Mob m : Dungeon.level.mobs){
 			if (m.alignment == alignment && (m instanceof Ghoul || m instanceof Monk || m instanceof Warlock || m instanceof Golem)){
 				subjects.add(m);
