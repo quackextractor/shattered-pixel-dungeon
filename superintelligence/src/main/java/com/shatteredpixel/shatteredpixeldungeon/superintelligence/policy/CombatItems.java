@@ -87,10 +87,12 @@ final class CombatItems {
 			int radius = explosion( item );
 			if (radius < 0 && !gas && !shock) continue;
 			boolean known = !(item instanceof Potion) || ((Potion) item).isKnown();
-			if (!known) continue;
 			if (gas && hero.buff( BlobImmunity.class ) == null) continue;
 			Mob target = throwTarget( hero, item, shock ? 2 : gas ? 0 : radius );
 			if (target == null) continue;
+			if (!known && !(item instanceof PotionOfParalyticGas && target instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300
+					&& !((com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300) target).isSupercharged()
+					&& hero.buff( BlobImmunity.class ) != null)) continue;
 			double score = throwScore( hero, item, target );
 			if (score > bestScore){
 				bestScore = score;
@@ -278,6 +280,23 @@ final class CombatItems {
 		return Math.max( Math.abs( ax - bx ), Math.abs( ay - by ) );
 	}
 
+	private static com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300 dm300(){
+		if (Dungeon.level == null) return null;
+		for (Mob mob : Dungeon.level.mobs){
+			if (mob.isAlive() && mob instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300) return (com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300) mob;
+		}
+		return null;
+	}
+
+	private static boolean dm300OnField(){
+		return dm300() != null;
+	}
+
+	private static boolean dm300GasReady(){
+		com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300 dm = dm300();
+		return dm != null && !dm.isSupercharged() && dm.HP <= 200;
+	}
+
 	static int defensiveSlot( SPDEnv env ){
 		Hero hero = Dungeon.hero;
 		int threats = threats( hero );
@@ -292,12 +311,15 @@ final class CombatItems {
 		for (int i = 0; i < n; i++){
 			Item item = slots.get( i );
 			if (mask[ i ] < 0.5f || item == null) continue;
-			if ((item instanceof PotionOfParalyticGas || item instanceof PotionOfToxicGas) && ((Potion) item).isKnown()) gas = true;
+			if (item instanceof PotionOfParalyticGas || item instanceof PotionOfToxicGas){
+				if (((Potion) item).isKnown() || (item instanceof PotionOfParalyticGas && dm300GasReady())) gas = true;
+			}
 		}
 		for (int i = 0; i < n; i++){
 			Item item = slots.get( i );
 			if (mask[ i ] < 0.5f || item == null) continue;
-			if (item instanceof RemainsItem && Dungeon.depth >= 20 && hero.buff( Barrier.class ) == null
+			if (item instanceof RemainsItem && (Dungeon.depth >= 20 || (Dungeon.depth == 15 && Dungeon.bossLevel() && hurt))
+					&& hero.buff( Barrier.class ) == null
 					&& (boss || critical || (hurt && adjacent > 0))) return i;
 			if (!(item instanceof Scroll) || !((Scroll) item).isKnown()) continue;
 			if (item instanceof ScrollOfTeleportation){
@@ -387,6 +409,7 @@ final class CombatItems {
 		for (int i = 0; i < count; i++){
 			Mob mob = hero.visibleEnemy( i );
 			if (mob.isAlive() && mob.state == mob.HUNTING && mob.hasProperty( Char.Property.BOSS )) return true;
+			if (mob.isAlive() && mob instanceof DM300 && mob.state != mob.SLEEPING) return true;
 		}
 		return false;
 	}

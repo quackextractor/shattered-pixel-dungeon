@@ -6,6 +6,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bleeding;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Blindness;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.BlobImmunity;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Burning;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Levitation;
@@ -17,6 +18,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DelayedRockFall;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DemonSpawner;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DwarfKing;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
@@ -63,6 +65,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.MissileWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica;
 import com.shatteredpixel.shatteredpixeldungeon.plants.Blindweed;
+import com.shatteredpixel.shatteredpixeldungeon.plants.Earthroot;
 import com.shatteredpixel.shatteredpixeldungeon.plants.Mageroyal;
 import com.shatteredpixel.shatteredpixeldungeon.plants.Plant;
 import com.shatteredpixel.shatteredpixeldungeon.plants.Stormvine;
@@ -274,6 +277,7 @@ public final class DescentBot {
 				return Action.USE;
 			case WORLD:
 				Action worldAction = world( env, mask );
+				worldAction = avoidRockMove( worldAction, mask );
 				if (worldAction == Action.USE){
 					pendingItem = pendingSlot >= 0 && pendingSlot < env.mapper().slots().size()
 							? env.mapper().slot( pendingSlot ) : null;
@@ -337,6 +341,8 @@ public final class DescentBot {
 		}
 		boolean hurt = lastHp >= 0 && hero.HP < lastHp;
 		lastHp = hero.HP;
+		Action rocks = rockEscapeStep( mask );
+		if (rocks != null) return rocks;
 		if (Dungeon.depth == 25 && Dungeon.bossLevel()){
 			Action cleanse = cleanseStep( env, mask );
 			if (cleanse != null) return cleanse;
@@ -406,6 +412,10 @@ public final class DescentBot {
 		Action yogStrike = yogStrike( mask );
 		if (yogStrike != null) return yogStrike;
 		if (superchargedBoss() && legal( mask, Action.USE )){
+			if (hero.buff( Levitation.class ) == null){
+				int lev = levitationSlot( env );
+				if (lev >= 0) return useAt( lev );
+			}
 			Mob pylon = bossTarget();
 			int blink = blinkSlot( env );
 			int cell = env.mapper().farTarget();
@@ -448,6 +458,7 @@ public final class DescentBot {
 		}
 		if (Dungeon.depth >= 21 && !Dungeon.bossLevel() && hero.HP * 3 <= hero.HT
 				&& legal( mask, Action.TRAVEL_STAIRS )) return Action.TRAVEL_STAIRS;
+		if (ranged >= 0 && legal( mask, Action.USE ) && bossTarget() instanceof DM300) return useAt( ranged );
 		Action tactic = tactics.act( mask, ranged >= 0 && legal( mask, Action.USE ) );
 		tacticStep = tactic;
 		if (tactic != null) return tactic;
@@ -465,7 +476,9 @@ public final class DescentBot {
 			Action pylonStep = Tactics.approach( mask, pylon );
 			if (pylonStep != null) return pylonStep;
 		}
-		Action escape = escape( mask );
+		boolean immuneGas = Dungeon.depth == 15 && Dungeon.bossLevel()
+				&& hero.buff( BlobImmunity.class ) != null && dm300Alive();
+		Action escape = immuneGas ? null : escape( mask );
 		tacticStep = escape;
 		if (escape != null) return escape;
 		if (legal( mask, Action.USE )){
@@ -736,6 +749,39 @@ public final class DescentBot {
 		if (target < 0) return null;
 		int step = PathFinder.getStep( hero.pos, target, walk );
 		return step < 0 ? null : toward( mask, hero.pos, step );
+	}
+
+	private Action earthrootStep( SPDEnv env, float[] mask ){
+		if (Dungeon.depth != 15 || !Dungeon.bossLevel()) return null;
+		Hero hero = Dungeon.hero;
+		boolean boss = false;
+		for (Mob mob : Dungeon.level.mobs){
+			if (mob.isAlive() && mob instanceof DM300) boss = true;
+		}
+		if (!boss || hero.buff( Earthroot.Armor.class ) != null) return null;
+		if (hero.HP * 2 < hero.HT) return null;
+		Level level = Dungeon.level;
+		boolean[] walk = Tactics.walkable( level );
+		for (int d : PathFinder.NEIGHBOURS8){
+			int c = hero.pos + d;
+			if (c < 0 || c >= level.length() || !walk[ c ]) continue;
+			if (level.plants.get( c ) instanceof Earthroot){
+				Action step = toward( mask, hero.pos, c );
+				if (step != null) return step;
+			}
+		}
+		if (!legal( mask, Action.USE )) return null;
+		int seed = slotOf( env, Earthroot.Seed.class );
+		if (seed < 0) return null;
+		for (int d : PathFinder.NEIGHBOURS8){
+			int c = hero.pos + d;
+			if (c < 0 || c >= level.length() || !walk[ c ]) continue;
+			if (level.water[ c ] || level.avoid[ c ] || Actor.findChar( c ) != null) continue;
+			if (level.plants.get( c ) != null) continue;
+			throwCell = c;
+			return useAt( seed );
+		}
+		return null;
 	}
 
 	private Action sungrassStep( SPDEnv env, float[] mask ){
@@ -1490,6 +1536,51 @@ public final class DescentBot {
 		return legal( mask, Action.SEARCH ) ? Action.SEARCH : (legal( mask, Action.WAIT ) ? Action.WAIT : null);
 	}
 
+	private static boolean[] rockDanger(){
+		Level level = Dungeon.level;
+		if (level == null) return null;
+		boolean[] danger = new boolean[ level.length() ];
+		boolean any = false;
+		for (Char ch : Actor.chars()){
+			for (DelayedRockFall rock : ch.buffs( DelayedRockFall.class )){
+				int[] cells = rock.rockPositions();
+				if (cells == null) continue;
+				for (int c : cells){
+					if (c >= 0 && c < danger.length){
+						danger[ c ] = true;
+						any = true;
+					}
+				}
+			}
+		}
+		return any ? danger : null;
+	}
+
+	private static Action rockEscapeStep( float[] mask ){
+		boolean[] danger = rockDanger();
+		if (danger == null || !danger[ Dungeon.hero.pos ]) return null;
+		Level level = Dungeon.level;
+		boolean[] walk = Tactics.walkable( level );
+		for (int d : PathFinder.NEIGHBOURS8){
+			int c = Dungeon.hero.pos + d;
+			if (c < 0 || c >= level.length() || !walk[ c ] || danger[ c ] || Actor.findChar( c ) != null) continue;
+			Action step = toward( mask, Dungeon.hero.pos, c );
+			if (step != null) return step;
+		}
+		return null;
+	}
+
+	private static Action avoidRockMove( Action action, float[] mask ){
+		if (action == null || !action.directional()) return action;
+		boolean[] danger = rockDanger();
+		if (danger == null) return action;
+		Level level = Dungeon.level;
+		int dest = Dungeon.hero.pos + action.dx + action.dy * level.width();
+		if (dest < 0 || dest >= danger.length || !danger[ dest ]) return action;
+		if (Actor.findChar( dest ) != null) return action;
+		return legal( mask, Action.WAIT ) ? Action.WAIT : action;
+	}
+
 	private static Action dm300Start( float[] mask ){
 		if (Dungeon.depth != 15 || !Dungeon.bossLevel()) return null;
 		Hero hero = Dungeon.hero;
@@ -1590,10 +1681,13 @@ public final class DescentBot {
 	private static int danger( Level level, int cell, boolean[] hazards ){
 		int danger = 0;
 		if (hazards[ cell ]) danger += 10;
-		if (Travel.harmful( level, cell )) danger += 100;
-		for (int d : PathFinder.NEIGHBOURS8){
-			int n = cell + d;
-			if (n >= 0 && n < level.length() && Travel.harmful( level, n )) danger += 1;
+		boolean immune = Dungeon.hero != null && Dungeon.hero.buff( BlobImmunity.class ) != null;
+		if (!immune){
+			if (Travel.harmful( level, cell )) danger += 100;
+			for (int d : PathFinder.NEIGHBOURS8){
+				int n = cell + d;
+				if (n >= 0 && n < level.length() && Travel.harmful( level, n )) danger += 1;
+			}
 		}
 		return danger;
 	}
@@ -1605,8 +1699,7 @@ public final class DescentBot {
 		boolean[] hazards = Travel.hazards( level );
 		int here = danger( level, pos, hazards );
 		if (here == 0) return null;
-		boolean[] open = new boolean[ level.length() ];
-		for (int c = 0; c < open.length; c++) open[ c ] = level.passable[ c ] && Travel.known( level, c );
+		boolean[] open = Tactics.evasiveWalk( level );
 		for (Mob mob : level.mobs) if (mob.pos >= 0 && mob.pos < open.length && mob.pos != pos) open[ mob.pos ] = false;
 		PathFinder.buildDistanceMap( pos, open );
 		int best = -1, bestDanger = here;
@@ -1619,7 +1712,21 @@ public final class DescentBot {
 				bestDanger = d;
 			}
 		}
-		return best < 0 ? null : toward( mask, pos, PathFinder.getStep( pos, best, open ) );
+		if (best >= 0){
+			Action step = toward( mask, pos, PathFinder.getStep( pos, best, open ) );
+			if (step != null) return step;
+		}
+		int fallback = -1, fallbackDanger = Integer.MAX_VALUE;
+		for (int d : PathFinder.NEIGHBOURS8){
+			int c = pos + d;
+			if (c < 0 || c >= level.length() || !level.passable[ c ] || !Travel.known( level, c )) continue;
+			if (Actor.findChar( c ) != null) continue;
+			com.shatteredpixel.shatteredpixeldungeon.levels.traps.Trap trap = level.traps.get( c );
+			if (trap != null && trap.active) continue;
+			int dgr = danger( level, c, hazards );
+			if (fallback < 0 || dgr < fallbackDanger){ fallback = c; fallbackDanger = dgr; }
+		}
+		return fallback < 0 ? null : toward( mask, pos, fallback );
 	}
 
 	static Action toward( float[] mask, int hero, int step ){
@@ -1685,6 +1792,11 @@ public final class DescentBot {
 		return -1;
 	}
 
+	private static boolean dm300Alive(){
+		for (Mob mob : Dungeon.level.mobs) if (mob.isAlive() && mob instanceof DM300) return true;
+		return false;
+	}
+
 	private static boolean bossHunting(){
 		Hero hero = Dungeon.hero;
 		int count = hero.visibleEnemies();
@@ -1728,7 +1840,7 @@ public final class DescentBot {
 		int n = Math.min( mask.length, slots.size() );
 		for (int i = 0; i < n; i++){
 			Item item = slots.get( i );
-			if (mask[ i ] > 0.5f && item instanceof PotionOfLevitation && ((Potion) item).isKnown()) return i;
+			if (mask[ i ] > 0.5f && item instanceof PotionOfLevitation) return i;
 		}
 		return -1;
 	}
@@ -1826,12 +1938,12 @@ public final class DescentBot {
 				if (item instanceof WandOfBlastWave && ((Wand) item).curCharges > 0) return i;
 				continue;
 			}
+			if (target instanceof DM300 && item instanceof WandOfBlastWave) continue;
 			if (far != null && (item instanceof SpiritBow || item instanceof MissileWeapon || ClassKit.usefulSpell( item, Dungeon.hero )
 					|| ClassKit.lunges( item, Dungeon.hero, shootable() ))) return i;
 			if (item instanceof Wand && ((Wand) item).curCharges > 0){
 				if (Dungeon.bossLevel( Dungeon.depth + 1 ) && !Dungeon.bossLevel() && Dungeon.hero.HP * 2 > Dungeon.hero.HT) continue;
-				if (target instanceof DM300) continue;
-				if (item instanceof WandOfBlastWave && (target instanceof Pylon || target instanceof DM300)) continue;
+				if (item instanceof WandOfBlastWave && target instanceof Pylon) continue;
 				return i;
 			}
 		}
@@ -1879,7 +1991,7 @@ public final class DescentBot {
 	}
 
 	private static boolean preferWand( Hero hero, Mob mob ){
-		if (mob instanceof DM300 && ((DM300) mob).isSupercharged()) return true;
+		if (mob instanceof DM300) return true;
 		if (mob.hasProperty( Char.Property.BOSS )) return false;
 		if (hero.attackSkill( mob ) < mob.defenseSkill( hero )) return true;
 		return hero.HP * 2 <= hero.HT;
@@ -2257,7 +2369,9 @@ public final class DescentBot {
 		int count = hero.visibleEnemies();
 		for (int i = 0; i < count; i++){
 			Mob mob = hero.visibleEnemy( i );
-			if (mob.isAlive() && mob.state == mob.HUNTING && !Tactics.leftAlone( mob ) && !Tactics.invulnerable( mob )) return false;
+			if (!mob.isAlive()) continue;
+			if (mob instanceof DM300) return false;
+			if (mob.state == mob.HUNTING && !Tactics.leftAlone( mob ) && !Tactics.invulnerable( mob )) return false;
 		}
 		return true;
 	}

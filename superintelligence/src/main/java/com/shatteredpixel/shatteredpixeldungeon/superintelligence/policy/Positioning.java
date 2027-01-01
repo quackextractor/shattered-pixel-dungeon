@@ -23,7 +23,7 @@ final class Positioning {
 		for (Mob mob : piranhas) if (level.adjacent( mob.pos, hero.pos )) beside = true;
 		if (!beside) return null;
 		if (!level.water[ hero.pos ]){
-			boolean[] walk = Tactics.walkable( level );
+			boolean[] walk = Tactics.evasiveWalk( level );
 			for (int d : PathFinder.NEIGHBOURS8){
 				int cell = hero.pos + d;
 				if (cell < 0 || cell >= level.length() || !walk[ cell ] || level.water[ cell ]) continue;
@@ -33,7 +33,7 @@ final class Positioning {
 			}
 			return null;
 		}
-		boolean[] walk = Tactics.walkable( level );
+		boolean[] walk = Tactics.evasiveWalk( level );
 		PathFinder.buildDistanceMap( hero.pos, walk, PIRANHA_ESCAPE );
 		int best = -1;
 		int bestDistance = Integer.MAX_VALUE;

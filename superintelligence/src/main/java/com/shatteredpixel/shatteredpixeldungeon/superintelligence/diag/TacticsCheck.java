@@ -3,6 +3,8 @@ package com.shatteredpixel.shatteredpixeldungeon.superintelligence.diag;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.ToxicGas;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Crab;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Gnoll;
@@ -25,7 +27,7 @@ import com.watabou.utils.PathFinder;
 
 public class TacticsCheck {
 
-	private static final int CHECKS = 12;
+	private static final int CHECKS = 13;
 	private static final String[] SEEDS = { "TACT-A", "TACT-B", "TACT-C", "TACT-D", "TACT-E", "TACT-F", "TACT-G", "TACT-H", "TACT-I", "TACT-J" };
 
 	private static SPDEnv env;
@@ -37,6 +39,7 @@ public class TacticsCheck {
 
 		checkASwarmIsFoughtInAHall();
 		checkADoorBuysASurpriseAttack();
+		checkDanceAvoidsToxicGas();
 		checkAFastEnemyIsNotDanced();
 		checkAChargeIsDodged();
 		checkAChargeIsDodgedTwoMovesAhead();
@@ -95,6 +98,28 @@ public class TacticsCheck {
 			env.step( bot.act( env, secondary ), secondary[ 0 ] );
 		}
 		if (Statistics.sneakAttacks == before) GateReport.fail( "a gnoll chased the hero with a door beside it and no surprise attack landed in 14 steps; hero at " + Dungeon.hero.pos + " door " + door[ 0 ] );
+	}
+
+	private static void checkDanceAvoidsToxicGas(){
+		int[] door = stage( HeroClass.WARRIOR );
+		if (door == null) return;
+		GameScene.add( Blob.seed( door[ 3 ], 200, ToxicGas.class ));
+		env.step( Action.WAIT, 0 );
+		placeHunting( new Gnoll(), door[ 2 ] );
+		Dungeon.hero.HP = Dungeon.hero.HT;
+		int gas = door[ 3 ];
+		DescentBot bot = new DescentBot();
+		int[] secondary = new int[ 1 ];
+		for (int i = 0; i < 6 && env.running(); i++){
+			Action action = bot.act( env, secondary );
+			if (action == null) break;
+			int dest = target( action );
+			if (dest == gas || Travel.harmful( Dungeon.level, dest )){
+				GateReport.fail( "a door dance stepped onto toxic gas at " + dest + " while evading a gnoll" );
+				return;
+			}
+			env.step( action, secondary[ 0 ] );
+		}
 	}
 
 	private static void checkAPlanIsOfferedAsAMacro(){

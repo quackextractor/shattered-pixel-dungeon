@@ -10,7 +10,7 @@ import com.watabou.utils.PathFinder;
 final class GooFight {
 
 	static Action dryStepAway( float[] mask, Hero hero, Level level, int from ){
-		boolean[] walk = Tactics.walkable( level );
+		boolean[] walk = Tactics.evasiveWalk( level );
 		int here = level.distance( hero.pos, from );
 		for (int d : PathFinder.NEIGHBOURS8){
 			int cell = hero.pos + d;
@@ -45,7 +45,7 @@ final class GooFight {
 	}
 
 	static Action toOpenGround( float[] mask, Hero hero, Level level ){
-		boolean[] walk = Tactics.walkable( level );
+		boolean[] walk = Tactics.evasiveWalk( level );
 		int best = -1, bestOpen = openness( level, walk, hero.pos );
 		for (int d : PathFinder.NEIGHBOURS8){
 			int cell = hero.pos + d;
@@ -60,7 +60,7 @@ final class GooFight {
 	}
 
 	static int shelter( Hero hero, Level level, Goo goo, int moves ){
-		boolean[] walk = Tactics.walkable( level );
+		boolean[] walk = Tactics.evasiveWalk( level );
 		PathFinder.buildDistanceMap( hero.pos, walk, moves );
 		int[] steps = PathFinder.distance.clone();
 		int best = -1;

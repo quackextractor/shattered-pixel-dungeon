@@ -1,6 +1,7 @@
 package com.shatteredpixel.shatteredpixeldungeon.superintelligence.env;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Levitation;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MindVision;
@@ -52,6 +53,7 @@ final class Surroundings {
 	static int farTargetCell(){
 		Hero hero = Dungeon.hero;
 		if (hero != null && Dungeon.level != null){
+			boolean flying = hero.buff( Levitation.class ) != null;
 			Mob pylon = null;
 			for (Mob mob : Dungeon.level.mobs){
 				if (mob instanceof Pylon && mob.state == mob.HUNTING
@@ -61,7 +63,7 @@ final class Surroundings {
 				for (int d : PathFinder.NEIGHBOURS8){
 					int cell = mob.pos + d;
 					if (!insideMap( cell ) || !Dungeon.level.passable[ cell ] || Actor.findChar( cell ) != null) continue;
-					if (Travel.hazards( Dungeon.level )[ cell ]) continue;
+					if (!flying && Travel.hazards( Dungeon.level )[ cell ]) continue;
 					if (new Ballistica( hero.pos, cell, Ballistica.PROJECTILE ).collisionPos != cell) continue;
 					if (best < 0 || Dungeon.level.distance( hero.pos, cell ) < Dungeon.level.distance( hero.pos, best )) best = cell;
 				}
@@ -72,12 +74,12 @@ final class Surroundings {
 				int bestScore = Integer.MAX_VALUE;
 				boolean[] open = new boolean[ Dungeon.level.length() ];
 				boolean[] hazards = Travel.hazards( Dungeon.level );
-				for (int c = 0; c < open.length; c++) open[ c ] = Dungeon.level.passable[ c ] && !hazards[ c ];
+				for (int c = 0; c < open.length; c++) open[ c ] = Dungeon.level.passable[ c ] && (flying || !hazards[ c ]);
 				open[ pylon.pos ] = true;
 				PathFinder.buildDistanceMap( pylon.pos, open );
 				for (int cell = 0; cell < Dungeon.level.length(); cell++){
 					if (!insideMap( cell ) || !Dungeon.level.passable[ cell ] || Actor.findChar( cell ) != null) continue;
-					if (hazards[ cell ]) continue;
+					if (!flying && hazards[ cell ]) continue;
 					if (PathFinder.distance[ cell ] == Integer.MAX_VALUE) continue;
 					int fromHero = Dungeon.level.distance( hero.pos, cell );
 					if (fromHero < 2) continue;

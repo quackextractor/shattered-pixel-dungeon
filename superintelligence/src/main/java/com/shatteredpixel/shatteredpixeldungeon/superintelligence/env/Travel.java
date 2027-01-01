@@ -1,6 +1,7 @@
 package com.shatteredpixel.shatteredpixeldungeon.superintelligence.env;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.BlobImmunity;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blizzard;
@@ -52,6 +53,7 @@ public final class Travel {
 
 	private static int version, cachedVersion = -1, cachedPos;
 	private static float cachedNow;
+	private static boolean cachedImmune;
 	private static Level cachedLevel;
 	private static boolean[] cached, cachedPass, cachedHazards;
 	private static final int[] steps = new int[ 3 ];
@@ -136,8 +138,9 @@ public final class Travel {
 	}
 
 	private static boolean[] cachedWalkable( Level level ){
+		boolean immune = Dungeon.hero != null && Dungeon.hero.buff( BlobImmunity.class ) != null;
 		if (cached == null || cachedVersion != version || cachedLevel != level || cachedPos != Dungeon.hero.pos
-				|| cachedNow != Actor.now()){
+				|| cachedNow != Actor.now() || cachedImmune != immune){
 			int len = level.length();
 			if (cachedHazards == null || cachedHazards.length != len) cachedHazards = new boolean[ len ];
 			TravelHazards.fill( level, cachedHazards );
@@ -151,6 +154,7 @@ public final class Travel {
 			cachedLevel = level;
 			cachedPos = Dungeon.hero.pos;
 			cachedNow = Actor.now();
+			cachedImmune = immune;
 		}
 		return cached;
 	}
@@ -275,27 +279,30 @@ public final class Travel {
 			if (t.type != LevelTransition.Type.REGULAR_EXIT) walk[ t.cell() ] = false;
 		}
 		int len = walk.length;
+		boolean immune = Dungeon.hero != null && Dungeon.hero.buff( BlobImmunity.class ) != null;
 		boolean[] fov = level.heroFOV;
-		for (Blob blob : level.blobs.values()){
-			if (blob.volume <= 0 || !HARMFUL.contains( blob.getClass() )) continue;
-			int[] cur = blob.cur;
-			for (int c = 0; c < len; c++){
-				if (cur[ c ] <= 0 || !fov[ c ]) continue;
-				walk[ c ] = false;
-				for (int d : PathFinder.NEIGHBOURS8){
-					int n = c + d;
-					if (n >= 0 && n < len) walk[ n ] = false;
+		if (!immune){
+			for (Blob blob : level.blobs.values()){
+				if (blob.volume <= 0 || !HARMFUL.contains( blob.getClass() )) continue;
+				int[] cur = blob.cur;
+				for (int c = 0; c < len; c++){
+					if (cur[ c ] <= 0 || !fov[ c ]) continue;
+					walk[ c ] = false;
+					for (int d : PathFinder.NEIGHBOURS8){
+						int n = c + d;
+						if (n >= 0 && n < len) walk[ n ] = false;
+					}
 				}
 			}
-		}
-		if (gasLevel == level && gasSeenAt != null){
-			float now = Actor.now();
-			for (int c = 0; c < len; c++){
-				if (now - gasSeenAt[ c ] >= GAS_MEMORY_TURNS) continue;
-				walk[ c ] = false;
-				for (int d : PathFinder.NEIGHBOURS8){
-					int n = c + d;
-					if (n >= 0 && n < len) walk[ n ] = false;
+			if (gasLevel == level && gasSeenAt != null){
+				float now = Actor.now();
+				for (int c = 0; c < len; c++){
+					if (now - gasSeenAt[ c ] >= GAS_MEMORY_TURNS) continue;
+					walk[ c ] = false;
+					for (int d : PathFinder.NEIGHBOURS8){
+						int n = c + d;
+						if (n >= 0 && n < len) walk[ n ] = false;
+					}
 				}
 			}
 		}
@@ -330,6 +337,13 @@ public final class Travel {
 	public static boolean harmful( Level level, int cell ){
 		for (Blob blob : level.blobs.values()){
 			if (blob.volume > 0 && blob.cur[ cell ] > 0 && level.heroFOV[ cell ] && HARMFUL.contains( blob.getClass() )) return true;
+		}
+		return false;
+	}
+
+	public static boolean harmfulAny( Level level, int cell ){
+		for (Blob blob : level.blobs.values()){
+			if (blob.volume > 0 && blob.cur[ cell ] > 0 && HARMFUL.contains( blob.getClass() )) return true;
 		}
 		return false;
 	}

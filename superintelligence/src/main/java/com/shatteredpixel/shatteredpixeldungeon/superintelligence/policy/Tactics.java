@@ -227,7 +227,7 @@ public final class Tactics {
 	}
 
 	private void planDance( Level level, Hero hero, Mob mob ){
-		boolean[] walk = walkable( level );
+		boolean[] walk = evasiveWalk( level );
 		PathFinder.buildDistanceMap( hero.pos, walk, DOOR_REACH );
 		int width = level.width();
 		int best = Integer.MAX_VALUE;
@@ -282,6 +282,21 @@ public final class Tactics {
 		return walk;
 	}
 
+	static boolean[] evasiveWalk( Level level ){
+		boolean[] walk = walkable( level );
+		boolean[] hazard = Travel.hazards( level );
+		for (int c = 0; c < walk.length; c++){
+			if (!walk[ c ]) continue;
+			if (hazard[ c ] || Travel.harmfulAny( level, c )){
+				walk[ c ] = false;
+				continue;
+			}
+			com.shatteredpixel.shatteredpixeldungeon.levels.traps.Trap trap = level.traps.get( c );
+			if (trap != null && trap.active) walk[ c ] = false;
+		}
+		return walk;
+	}
+
 	static Action approach( float[] mask, Mob target ){
 		Level level = Dungeon.level;
 		Action step = approach( mask, level, walkable( level ), target );
@@ -321,13 +336,13 @@ public final class Tactics {
 	private static Action stepTo( float[] mask, int cell ){
 		Hero hero = Dungeon.hero;
 		Level level = Dungeon.level;
-		int step = PathFinder.getStep( hero.pos, cell, walkable( level ) );
+		int step = PathFinder.getStep( hero.pos, cell, evasiveWalk( level ) );
 		if (step < 0 || Actor.findChar( step ) != null) return null;
 		return DescentBot.toward( mask, hero.pos, step );
 	}
 
 	private static int nearestHall( Level level, int from ){
-		PathFinder.buildDistanceMap( from, walkable( level ), HALL_REACH );
+		PathFinder.buildDistanceMap( from, evasiveWalk( level ), HALL_REACH );
 		int best = -1;
 		for (int c = 0; c < level.length(); c++){
 			if (c == from || PathFinder.distance[ c ] > HALL_REACH || !isHall( level, c )) continue;

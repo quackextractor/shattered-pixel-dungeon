@@ -43,6 +43,10 @@ public class DelayedRockFall extends FlavourBuff {
 	private int[] rockPositions;
 	private ArrayList<Emitter> rockEmitters = new ArrayList<>();
 
+	public int[] rockPositions(){
+		return rockPositions;
+	}
+
 	public void setRockPositions( List<Integer> rockPositions ) {
 		this.rockPositions = new int[rockPositions.size()];
 		for (int i = 0; i < rockPositions.size(); i++){
