@@ -4,6 +4,8 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.BlobImmunity;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.items.Waterskin;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blizzard;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.ConfusionGas;
@@ -193,11 +195,18 @@ public final class Travel {
 	}
 
 	private static boolean collectable( Heap heap ){
-		if (keyed( heap )) return !(heap.peek() instanceof Dewdrop);
+		if (heap.peek() instanceof Dewdrop){
+			if (Dungeon.depth < 20) return false;
+			Hero hero = Dungeon.hero;
+			Waterskin skin = hero == null ? null : hero.belongings.getItem( Waterskin.class );
+			if (hero == null || skin == null || skin.isFull()) return false;
+			return hero.visibleEnemies() == 0;
+		}
+		if (keyed( heap )) return true;
 		if (rules >= 4 && heap.type == Heap.Type.SKELETON) return false;
 		if (heap.type != Heap.Type.HEAP && heap.type != Heap.Type.CHEST && heap.type != Heap.Type.SKELETON
 				&& heap.type != Heap.Type.REMAINS) return false;
-		return !(heap.peek() instanceof Dewdrop);
+		return true;
 	}
 
 	private static int item(){

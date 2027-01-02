@@ -293,8 +293,24 @@ final class CombatItems {
 	}
 
 	private static boolean dm300GasReady(){
-		com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300 dm = dm300();
-		return dm != null && !dm.isSupercharged() && dm.HP <= 200;
+		Hero hero = Dungeon.hero;
+		if (hero == null) return false;
+		DM300 dm = null;
+		int count = hero.visibleEnemies();
+		for (int i = 0; i < count; i++){
+			Mob mob = hero.visibleEnemy( i );
+			if (mob.isAlive() && mob instanceof DM300){
+				dm = (DM300) mob;
+				break;
+			}
+		}
+		if (dm == null || dm.isSupercharged()) return false;
+		boolean purity = false, para = false;
+		for (Item it : hero.belongings.backpack.items){
+			if (it instanceof PotionOfPurity) purity = true;
+			if (it instanceof PotionOfParalyticGas) para = true;
+		}
+		return purity && para;
 	}
 
 	static int defensiveSlot( SPDEnv env ){
@@ -340,10 +356,13 @@ final class CombatItems {
 		}
 		for (int i = 0; i < n; i++){
 			Item item = slots.get( i );
-			if (mask[ i ] < 0.5f || item == null || !(item instanceof Potion) || !((Potion) item).isKnown()) continue;
+			if (mask[ i ] < 0.5f || item == null || !(item instanceof Potion)) continue;
+			boolean known = ((Potion) item).isKnown();
+			boolean dmGas = item instanceof PotionOfPurity && dm300GasReady();
+			if (!known && !dmGas) continue;
 			if (item instanceof PotionOfPurity){
 				if (gas && hero.buff( BlobImmunity.class ) == null
-						&& ((boss && threats > 0) || (threats >= 2 && adjacent == 0) || (threats >= 2 && hero.HP * 2 > hero.HT))) return i;
+						&& (dmGas || (boss && threats > 0) || (threats >= 2 && adjacent == 0) || (threats >= 2 && hero.HP * 2 > hero.HT))) return i;
 			} else if (item instanceof PotionOfHaste){
 				if (hero.buff( Haste.class ) == null && (boss || (threats >= 2 && adjacent > 0) || (critical && threats > 0))) return i;
 			} else if (item instanceof PotionOfInvisibility){

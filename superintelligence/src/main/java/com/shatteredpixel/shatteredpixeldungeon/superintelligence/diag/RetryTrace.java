@@ -61,9 +61,10 @@ final class RetryTrace {
 			if (!found) pickMissing = true;
 		} else if (pick != null && pick.startsWith( "hp" )){
 			boolean found = false;
-			int wantHp = Integer.parseInt( pick.substring( 2 ));
+			boolean low = pick.startsWith( "hp15" );
+			int wantHp = Integer.parseInt( pick.substring( low ? 4 : 2 ));
 			for (int i = 0; i < beam.size(); i++){
-				if (beam.get( i ).depth >= 25 && beam.get( i ).hp == wantHp){
+				if (beam.get( i ).depth >= (low ? 15 : 25) && beam.get( i ).hp == wantHp){
 					index = i;
 					found = true;
 					break;

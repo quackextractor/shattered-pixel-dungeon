@@ -29,8 +29,10 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Piranha;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.NPC;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Shopkeeper;
+import com.shatteredpixel.shatteredpixeldungeon.items.Dewdrop;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.Waterskin;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.SmallRation;
@@ -41,6 +43,7 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.Room;
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.special.ShopRoom;
+import com.watabou.utils.BArray;
 import com.watabou.utils.PathFinder;
 import java.util.ArrayList;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHaste;
@@ -64,7 +67,7 @@ import java.util.function.Consumer;
 
 final class TeacherConductCases {
 
-	static final int CHECKS = 26;
+	static final int CHECKS = 30;
 
 	private static final String SEED = "TEACHER-A";
 
@@ -87,6 +90,9 @@ final class TeacherConductCases {
 		checkTheTeacherHealsEarlierAgainstABoss();
 		checkAPiranhaIsLeftInItsWater();
 		checkAKnownIdentifyScrollGoesToAnUnknownPotion();
+		checkAKnownIdentifyScrollGoesToUnknownArmor();
+		checkDewdropIsCollectedIntoAnEmptyWaterskin();
+		checkATenguBombIsAvoided();
 		checkTheGambleNeedsAFoeBeside();
 		checkTheTeacherBuysFoodAndHealingFirst();
 		checkABurningHeroGoesToWater();
@@ -100,6 +106,42 @@ final class TeacherConductCases {
 		checkTalentPointsAreSpent();
 		checkTheTeacherPicksTheTalentItOpened();
 		checkABossFloorIsExploredAtFullHealth();
+		checkSearchWallsAreCardinalNeighbours();
+	}
+
+	private static void checkSearchWallsAreCardinalNeighbours(){
+		fresh( HeroClass.WARRIOR );
+		Level level = Dungeon.level;
+		boolean observed = false;
+		for (int c = 0; c < level.length() && !observed; c++){
+			if (!level.passable[ c ]) continue;
+			int wall = -1;
+			for (int d : PathFinder.NEIGHBOURS4){
+				int n = c + d;
+				if (n >= 0 && n < level.length() && !level.passable[ n ]){ wall = n; break; }
+			}
+			if (wall >= 0) continue;
+			for (int d : PathFinder.NEIGHBOURS8){
+				if (Math.abs( d ) == 1 || Math.abs( d ) == level.width()) continue;
+				int w = c + d;
+				if (w >= 0 && w < level.length() && !level.passable[ w ]){
+					level.visited[ w ] = true;
+					level.mapped[ w ] = true;
+					for (int d4 : PathFinder.NEIGHBOURS4){
+						int n = c + d4;
+						if (n >= 0 && n < level.length()){
+							level.visited[ n ] = false;
+							level.mapped[ n ] = false;
+						}
+					}
+					observed = true;
+					if (DescentBot.spot( level, c, new java.util.BitSet(), false )) fail.accept(
+							"a wall diagonal to the search spot was marked searched; searching only checks field of view, so a hidden door there stays hidden" );
+					break;
+				}
+			}
+		}
+		if (!observed) fail.accept( "no passable cell with a diagonal wall was found for the search check" );
 	}
 
 	private static void checkABossFloorIsExploredAtFullHealth(){
@@ -331,6 +373,99 @@ final class TeacherConductCases {
 		if (!potion.isKnown() || held( PotionOfHaste.class ) != 1) fail.accept( "holding a known scroll of identify and an unknown potion for 6"
 				+ " steps the teacher left the potion " + ( potion.isKnown() ? "known but gone" : "unknown" ) + " (" + held( ScrollOfIdentify.class )
 				+ " scroll left): it meets its potions by drinking them when dying" );
+	}
+
+	private static void checkAKnownIdentifyScrollGoesToUnknownArmor(){
+		SPDEnv env = fresh( HeroClass.WARRIOR );
+		LeatherArmor armor = new LeatherArmor();
+		armor.collect();
+		ScrollOfIdentify scroll = new ScrollOfIdentify();
+		scroll.identify();
+		scroll.collect();
+		env.step( Action.WAIT, 0 );
+		DescentBot bot = new DescentBot();
+		int[] secondary = new int[ 1 ];
+		for (int i = 0; i < 6 && env.running() && !armor.isIdentified(); i++) env.step( bot.act( env, secondary ), secondary[ 0 ] );
+		if (!armor.isIdentified() || held( LeatherArmor.class ) != 1) fail.accept( "holding a known scroll of identify and unknown armor for 6"
+				+ " steps the teacher left the armor " + ( armor.isIdentified() ? "known but gone" : "unknown" ) + " (" + held( ScrollOfIdentify.class )
+				+ " scroll left): it equips its gear before identifying it" );
+	}
+
+	private static void checkDewdropIsCollectedIntoAnEmptyWaterskin(){
+		SPDEnv env = fresh( HeroClass.WARRIOR );
+		Hero hero = Dungeon.hero;
+		Waterskin skin = hero.belongings.getItem( Waterskin.class );
+		if (skin == null){
+			fail.accept( "a fresh Warrior has no waterskin, so dew collection could not be tested" );
+			return;
+		}
+		for (Mob mob : new ArrayList<>( Dungeon.level.mobs )){
+			Actor.remove( mob );
+			Dungeon.level.mobs.remove( mob );
+		}
+		Level level = Dungeon.level;
+		int cell = -1;
+		for (int c = 0; c < level.length(); c++){
+			if (level.distance( hero.pos, c ) == 1 && level.passable[ c ] && !level.water[ c ]
+					&& Actor.findChar( c ) == null && level.heaps.get( c ) == null){
+				cell = c;
+				break;
+			}
+		}
+		if (cell < 0){
+			fail.accept( "no open cell beside the hero, so dew could not be placed" );
+			return;
+		}
+		Heap heap = new Heap();
+		heap.pos = cell;
+		heap.type = Heap.Type.HEAP;
+		heap.items.add( new Dewdrop() );
+		level.heaps.put( cell, heap );
+		Dungeon.depth = 20;
+		Dungeon.observe();
+		int before = skin.volume();
+		if (skin.isFull()){
+			fail.accept( "a fresh Warrior's waterskin is already full, so dew collection could not be tested" );
+			return;
+		}
+		env.step( Action.WAIT, 0 );
+		DescentBot bot = new DescentBot();
+		int[] secondary = new int[ 1 ];
+		for (int i = 0; i < 6 && env.running() && skin.volume() <= before; i++) env.step( bot.act( env, secondary ), secondary[ 0 ] );
+		if (skin.volume() <= before) fail.accept( "a dewdrop beside the hero with an empty waterskin stayed on the floor: the teacher"
+				+ " never picks dew, and its healing potions ran out before the deep floors" );
+	}
+
+	private static void checkATenguBombIsAvoided(){
+		SPDEnv env = fresh( HeroClass.WARRIOR );
+		env.step( Action.WAIT, 0 );
+		Hero hero = Dungeon.hero;
+		Level level = Dungeon.level;
+		int far = -1, bombCell = -1;
+		for (int c = 0; c < level.length(); c++){
+			if (!level.passable[ c ] || Actor.findChar( c ) != null) continue;
+			int d = level.distance( hero.pos, c );
+			if (d == 3 && far < 0) far = c;
+			if (d == 2 && bombCell < 0) bombCell = c;
+		}
+		if (far < 0 || bombCell < 0){
+			fail.accept( "no open cells two or three away from the hero, so no Tengu bomb could be placed" );
+			return;
+		}
+		Tengu tengu = new Tengu();
+		place( tengu, far, true );
+		Buff.affect( tengu, Tengu.BombAbility.class ).bombPos = bombCell;
+		Dungeon.observe();
+		Action action = new DescentBot().act( env, new int[ 1 ] );
+		if (action == null || !action.directional()){
+			fail.accept( "a Tengu bomb about to land beside the hero, the teacher chose " + action + " instead of moving clear" );
+			return;
+		}
+		PathFinder.buildDistanceMap( bombCell, BArray.not( level.solid, null ), 2 );
+		int dest = hero.pos + action.dx + action.dy * level.width();
+		if (dest < 0 || dest >= level.length() || PathFinder.distance[ dest ] < Integer.MAX_VALUE){
+			fail.accept( "a Tengu bomb about to land beside the hero, the teacher moved to " + dest + " inside its blast" );
+		}
 	}
 
 	private static Action dyingNearARat( int least, int most ){

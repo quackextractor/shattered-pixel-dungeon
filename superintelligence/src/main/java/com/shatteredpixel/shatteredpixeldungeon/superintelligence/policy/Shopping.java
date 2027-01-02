@@ -8,6 +8,10 @@ import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.Food;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfStrength;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfIdentify;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfRemoveCurse;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfUpgrade;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.superintelligence.env.Action;
@@ -34,9 +38,13 @@ final class Shopping {
 			for (Item held : hero.belongings.backpack.items) if (held instanceof Food) rations += held.quantity();
 			return rations < RATIONS_WANTED ? 0 : -1;
 		}
+		if (item instanceof ScrollOfUpgrade) return 0;
 		if (item instanceof PotionOfHealing) return 1;
-		if (item instanceof Armor) return DescentBot.betterArmor( (Armor) item, hero ) ? 2 : -1;
-		if (item instanceof MeleeWeapon) return DescentBot.betterWeapon( (MeleeWeapon) item, hero ) ? 3 : -1;
+		if (item instanceof PotionOfStrength) return 1;
+		if (item instanceof ScrollOfRemoveCurse) return DescentBot.hasCursedEquipped( hero ) ? 1 : -1;
+		if (item instanceof ScrollOfIdentify) return 2;
+		if (item instanceof Armor) return DescentBot.betterArmor( (Armor) item, hero ) ? 3 : -1;
+		if (item instanceof MeleeWeapon) return DescentBot.betterWeapon( (MeleeWeapon) item, hero ) ? 4 : -1;
 		return -1;
 	}
 

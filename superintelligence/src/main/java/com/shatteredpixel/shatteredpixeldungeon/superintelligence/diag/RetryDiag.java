@@ -6,6 +6,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Blindness;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DemonSpawner;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DwarfKing;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
@@ -245,6 +246,92 @@ public final class RetryDiag {
 				System.out.flush();
 			}
 		}
+		if ("1".equals( System.getenv( "SPD_RETRY_DM300" ))){
+			Entry best = null;
+			double bestEval = Double.NEGATIVE_INFINITY;
+			for (Entry e : beam){
+				if (e.depth != 15) continue;
+				e.snap.restore( env );
+				if (Dungeon.hero == null || !Dungeon.hero.isAlive() || !env.running() || Dungeon.level == null) continue;
+				boolean alive = false;
+				for (Mob m : Dungeon.level.mobs) if (m instanceof DM300 && m.isAlive()) alive = true;
+				if (!alive) continue;
+				double ev = EndgameBeam.evaluation( env );
+				if (ev > bestEval){
+					bestEval = ev;
+					best = e;
+				}
+			}
+			if (best != null){
+				System.out.printf( "  dm300 start turn=%d hp=%d pos=%d score=%.0f%n", best.turns, best.hp, best.pos, bestEval );
+				System.out.flush();
+				if (EndgameBeam.search( env, best.snap, 24, 500 ) && EndgameBeam.result != null){
+					EndgameBeam.result.restore( env );
+					System.out.printf( "[OK] dm300 killed hp=%d pos=%d in %.1f s%n",
+							Dungeon.hero == null ? -1 : Dungeon.hero.HP,
+							Dungeon.hero == null ? -1 : Dungeon.hero.pos,
+							( System.nanoTime() - start ) / 1e9 );
+					System.out.flush();
+					beam.clear();
+					consider( beam, env, 0 );
+					int dkStop = "1".equals( System.getenv( "SPD_RETRY_DK" )) ? 20 : -1;
+					int cont = continueSearch( env, hero, seed, beam, attempts, epsilon, start, maxDepth, dkStop, 0 );
+					maxDepth = Math.max( maxDepth, cont );
+					if (cont < 0) return;
+				}
+			}
+		}
+		if ("1".equals( System.getenv( "SPD_RETRY_DK" ))){
+			int triedScore = Integer.MIN_VALUE;
+			for (int round = 0; round < 3; round++){
+				Entry best = null;
+				double bestEval = Double.NEGATIVE_INFINITY;
+				for (Entry e : beam){
+					if (e.depth != 20) continue;
+					e.snap.restore( env );
+					if (Dungeon.hero == null || !Dungeon.hero.isAlive() || !env.running() || Dungeon.level == null) continue;
+					boolean alive = false;
+					for (Mob m : Dungeon.level.mobs) if (m instanceof DwarfKing && m.isAlive()) alive = true;
+					if (!alive) continue;
+					double ev = EndgameBeam.evaluation( env );
+					if (ev > bestEval){
+						bestEval = ev;
+						best = e;
+					}
+				}
+				if (best == null || best.score <= triedScore){
+					if (round == 0 && best == null){
+						int cont = continueSearch( env, hero, seed, beam, attempts, epsilon, start, maxDepth, -1, 0 );
+						maxDepth = Math.max( maxDepth, cont );
+						if (cont < 0) return;
+						continue;
+					}
+					break;
+				}
+				triedScore = best.score;
+				System.out.printf( "  dwarfking start round=%d turn=%d hp=%d pos=%d score=%.0f%n",
+						round, best.turns, best.hp, best.pos, bestEval );
+				System.out.flush();
+				if (EndgameBeam.search( env, best.snap, 24, 500 ) && EndgameBeam.result != null){
+					EndgameBeam.result.restore( env );
+					System.out.printf( "[OK] dwarfking killed hp=%d pos=%d in %.1f s%n",
+							Dungeon.hero == null ? -1 : Dungeon.hero.HP,
+							Dungeon.hero == null ? -1 : Dungeon.hero.pos,
+							( System.nanoTime() - start ) / 1e9 );
+					System.out.flush();
+					beam.clear();
+					consider( beam, env, 0 );
+					int endStop = "1".equals( System.getenv( "SPD_RETRY_ENDGAME" )) ? 25 : -1;
+					int cont = continueSearch( env, hero, seed, beam, attempts, epsilon, start, maxDepth, endStop, 0 );
+					maxDepth = Math.max( maxDepth, cont );
+					if (cont < 0) return;
+					break;
+				}
+				int cont = continueSearch( env, hero, seed, beam, attempts, epsilon, start, maxDepth, 20, triedScore );
+				maxDepth = Math.max( maxDepth, cont );
+				if (cont < 0) return;
+			}
+		}
 		if ("1".equals( System.getenv( "SPD_RETRY_ENDGAME" ))){
 			Entry best = null;
 			double bestEval = Double.NEGATIVE_INFINITY;
@@ -274,6 +361,103 @@ public final class RetryDiag {
 				hero, seed, attempts, maxDepth, total / 1e9 );
 		System.out.printf( "[TIMING] retry %s %s %s%n", hero, seed, timing.summary( total ));
 		System.out.flush();
+	}
+
+	private static int continueSearch( SPDEnv env, HeroClass hero, String seed, List<Entry> beam,
+			int attempts, float epsilon, long start, int maxDepth, int stopDepth, int stopScore ){
+		int bestScore = 0;
+		for (int used = 0; used < attempts; used++){
+			if (beam.isEmpty()) break;
+			beam.sort( (a,b) -> Integer.compare( b.score, a.score ));
+			Random chooser = new Random( 0x9E3779B97F4A7C15L * ( used + 1 ) ^ seed.hashCode() ^ 0x51EDL );
+			int index = (int)( -Math.log( 1 - chooser.nextDouble()) * 2.0 );
+			if (chooser.nextFloat() < 0.25f) index = chooser.nextInt( beam.size());
+			if (index >= beam.size()) index = beam.size() - 1;
+			Entry base = beam.get( index );
+			base.snap.restore( env );
+			int previousDepth = Dungeon.depth;
+			int lastTurn = env.turnsTotal();
+			DescentBot bot = new DescentBot();
+			Random rnd = new Random( 0x9E3779B97F4A7C15L * ( used + 1 ) + seed.hashCode() );
+			boolean debugCont = used == 0 && "true".equals( System.getenv( "SPD_RETRY_CONT" ));
+			if (debugCont && Dungeon.hero != null){
+				System.out.printf( "  cont0 start depth=%d hp=%d/%d pos=%d locked=%s beam=%d%n",
+						Dungeon.depth, Dungeon.hero.HP, Dungeon.hero.HT, Dungeon.hero.pos, Dungeon.level.locked, beam.size());
+				StringBuilder mo = new StringBuilder( "  cont0 mobs" );
+				for (Mob m : Dungeon.level.mobs) if (m.isAlive()) mo.append( ' ' ).append( m.getClass().getSimpleName()).append( '@').append( m.pos ).append( ':' ).append( m.HP ).append( '/' ).append( m.HT );
+				System.out.println( mo );
+			}
+			while (env.running()){
+				int turns = env.turnsTotal();
+
+				if (Dungeon.hero != null && Dungeon.hero.isAlive()
+						&& (Dungeon.depth != previousDepth
+						|| (turns != lastTurn && turns % (Dungeon.depth >= 25 ? 1 : Dungeon.depth >= 24 ? 2 : Dungeon.depth >= 20 ? 10 : 50) == 0))){
+					previousDepth = Dungeon.depth;
+					lastTurn = turns;
+					Entry added = consider( beam, env, bestScore );
+					if (added != null && added.score > bestScore){
+						bestScore = added.score;
+						maxDepth = Math.max( maxDepth, added.depth );
+						System.out.printf( "  checkpoint depth=%d turns=%d hp=%d/%d pos=%d score=%d%n",
+								added.depth, added.turns, added.hp, Dungeon.hero.HT, Dungeon.hero.pos, added.score );
+						System.out.flush();
+						if (stopDepth > 0 && added.depth >= stopDepth && added.score > stopScore){
+							boolean stop = stopDepth != 20;
+							if (!stop){
+								for (Mob m : Dungeon.level.mobs) if (m instanceof DwarfKing && m.isAlive()) stop = true;
+							}
+							if (stop) return maxDepth;
+						}
+					}
+				}
+				int[] secondary = new int[ 1 ];
+				Action action = bot.act( env, secondary );
+				float chance = Dungeon.depth >= 25 ? Math.max( epsilon, 0.12f )
+						: Dungeon.depth >= 20 ? Math.max( epsilon, 0.12f ) : epsilon;
+				boolean blindYog = Dungeon.depth >= 25 && Dungeon.hero != null
+						&& Dungeon.hero.buff( Blindness.class ) != null;
+				if (env.mode() == EnvMode.WORLD && Dungeon.hero != null && !blindYog
+						&& rnd.nextFloat() < chance){
+					Action random = Dungeon.hero.visibleEnemies() == 0
+							? randomWorld( env, rnd )
+							: randomCombat( env, rnd );
+					if (random != null){
+						action = random;
+						secondary[ 0 ] = 0;
+					}
+				}
+				if (debugCont){
+					System.out.printf( "  cont0 turn=%d depth=%d hp=%d/%d pos=%d act=%s sec=%d mode=%s%n",
+							turns, Dungeon.depth, Dungeon.hero.HP, Dungeon.hero.HT, Dungeon.hero.pos, action, secondary[ 0 ], env.mode());
+				}
+				StringBuilder dmg = new StringBuilder();
+				if (debugCont) com.shatteredpixel.shatteredpixeldungeon.actors.DamageLog.listener( ( amount, source ) -> {
+					dmg.append( source == null ? "?" : source.getClass().getSimpleName()).append( ':' ).append( amount ).append( ' ' );
+				} );
+				env.step( action, secondary[ 0 ] );
+				if (debugCont){
+					com.shatteredpixel.shatteredpixeldungeon.actors.DamageLog.listener( null );
+					if (dmg.length() > 0) System.out.println( "  cont0 dmg " + dmg );
+				}
+			}
+			maxDepth = Math.max( maxDepth, Statistics.deepestFloor );
+			if (env.endReason() == RewardModel.TerminateReason.VICTORY){
+				System.out.printf( "[OK] retry %s %s won on continuation attempt %d depth=%d in %.1f s%n",
+						hero, seed, used + 1, Statistics.deepestFloor, ( System.nanoTime() - start ) / 1e9 );
+				System.out.flush();
+				return -1;
+			}
+			if (( used + 1 ) % 200 == 0){
+				System.out.printf( "  continue %d depth=%d turns=%d reason=%s hp=%s/%s pos=%s beam=%d%n",
+						used + 1, Statistics.deepestFloor, env.turnsTotal(), env.endReason(),
+						Dungeon.hero == null ? "?" : Dungeon.hero.HP,
+						Dungeon.hero == null ? "?" : Dungeon.hero.HT,
+						Dungeon.hero == null ? "?" : Dungeon.hero.pos, beam.size());
+				System.out.flush();
+			}
+		}
+		return maxDepth;
 	}
 
 	private static Entry consider( List<Entry> beam, SPDEnv env, int bestScore ){
